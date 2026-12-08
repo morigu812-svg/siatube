@@ -1,9 +1,7 @@
 <template>
   <footer class="watch-footer" aria-label="サイト情報">
     <nav aria-label="外部リンク">
-      <a href="https://github.com/ajgpw/siatube" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <a href="https://line.me/ti/g2/PT62G9W_N5WOkD7VECW3tftJlCn2KTJIVt6k7g" target="_blank" rel="noopener noreferrer">LINE</a>
-      <a href="https://www.chatwork.com/g/siatube" target="_blank" rel="noopener noreferrer">ChatWork</a>
+      <a href="https://github.com/morigu812-svg/siatube" target="_blank" rel="noopener noreferrer">GitHub</a>
     </nav>
   </footer>
 </template>

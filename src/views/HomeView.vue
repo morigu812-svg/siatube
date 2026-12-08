@@ -25,9 +25,7 @@
     <footer class="footer">
       <p style="margin-block-start: 1px; color: var(--text-primary);">KazuTube</p>
       <p style="color: var(--text-primary);">
-        <a href="https://github.com/ajgpw/siatube" target="_blank" rel="noopener noreferrer">GitHub</a> |
-        <a href="https://line.me/ti/g2/PT62G9W_N5WOkD7VECW3tftJlCn2KTJIVt6k7g" target="_blank" rel="noopener noreferrer">LINE</a> |
-        <a href="https://www.chatwork.com/g/siatube" target="_blank" rel="noopener noreferrer">ChatWork</a>
+        <a href="https://github.com/morigu812-svg/siatube" target="_blank" rel="noopener noreferrer">GitHub</a>
       </p>
       <div class="Accesscount">
         表示回数
