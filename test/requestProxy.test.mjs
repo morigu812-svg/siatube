@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   checkRequestProxy,
+  configureDefaultRequestProxy,
+  KAZU_DEFAULT_PROXY_URL,
   ensureRequestProxyHealth,
   jsonpRequestUrl,
   loadRequestProxy,
@@ -861,4 +863,21 @@ test("keeps fetch and JSONP failure recovery counters separate", async (t) => {
   assert.equal(recovered.status, "success");
   assert.equal(recovered.transport, "jsonp");
   assert.equal(jsonpChecks, 1);
+});
+
+
+test("configured app default is used only when no user preference exists", (t) => {
+  const {localValues} = installMemoryStorage(t);
+  configureDefaultRequestProxy(KAZU_DEFAULT_PROXY_URL);
+  t.after(() => configureDefaultRequestProxy(""));
+  assert.deepEqual(loadRequestProxy(), {url: KAZU_DEFAULT_PROXY_URL});
+  assert.equal(loadRequestProxyJsonp(), false);
+  saveRequestProxy("");
+  assert.deepEqual(loadRequestProxy(), {url: ""});
+  saveRequestProxy("https://proxy.test/forward");
+  assert.deepEqual(loadRequestProxy(), {url: "https://proxy.test/forward"});
+  localValues.delete("requestProxyUrl");
+  assert.deepEqual(loadRequestProxy(), {url: KAZU_DEFAULT_PROXY_URL});
+  assert.throws(() => configureDefaultRequestProxy("invalid"), TypeError);
+  assert.deepEqual(loadRequestProxy(), {url: KAZU_DEFAULT_PROXY_URL});
 });

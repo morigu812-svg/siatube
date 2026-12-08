@@ -1,3 +1,11 @@
+export const KAZU_DEFAULT_PROXY_URL = "https://script.google.com/macros/s/AKfycbwGwtBr4xx4pCODEB7E3vrKKErB5hc6enRo0duliif-kiaGTnymEV5wfJWN3cj1e0g82w/exec";
+let defaultRequestProxyUrl = "";
+
+// App-level default only. Keep explicit saved preferences, including an empty URL.
+export function configureDefaultRequestProxy(url = "") {
+  defaultRequestProxyUrl = normalizeRequestProxyUrl(url);
+}
+
 const URL_KEY = "requestProxyUrl";
 const JSONP_KEY = "requestProxyJsonpEnabled";
 const HEALTHCHECK_URL = "https://siatube.com/";
@@ -67,7 +75,7 @@ function resolveNow(now) {
 
 export function loadRequestProxy() {
   return {
-    url: String(read(URL_KEY, "") || "").trim(),
+    url: String(read(URL_KEY, defaultRequestProxyUrl) || "").trim(),
   };
 }
 

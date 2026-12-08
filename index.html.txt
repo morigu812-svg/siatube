@@ -75,8 +75,8 @@ RESULTING FROM THE USE OF THIS SOFTWARE.
         }
       }
     </script>
-    <script type="module" crossorigin src="./assets/index-skeleton-cee622242330.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-skeleton-6234e3cfe24f.css">
+    <script type="module" crossorigin src="./assets/index-proxydefault-aec745572436.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-proxydefault-ff53d88d0ec0.css">
   </head>
 
   <body>

@@ -44,7 +44,7 @@
     >
       <div class="proxy-connection-message">
         <strong>API通信がブロックされている可能性が高いです</strong>
-        <p>接続確認用のJSONを取得できませんでした。ネットワークでフィルタリングされている場合は、プロキシを設定してください。</p>
+        <p>接続確認用のJSONを取得できませんでした。通信設定や接続先の稼働状況を確認してください。</p>
       </div>
       <div class="proxy-connection-actions">
         <button type="button" class="open-proxy-settings" @click="openProxySettings">
