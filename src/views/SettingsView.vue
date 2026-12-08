@@ -705,9 +705,11 @@ const restoreRequestProxyCheck = (proxyUrl = loadRequestProxy().url) => {
 
 const handleRequestProxyJsonpToggle = () => {
   requestProxyJsonpEnabled.value = !requestProxyJsonpEnabled.value;
-  if (requestProxyJsonpEnabled.value) {
-    requestProxyUrl.value = saveRequestProxy("https://script.google.com/macros/s/AKfycbw1jOd5EoWpPbhjCwaRgQr_LKZeOk9cN_O8wEsugF44dleFVVtz-iKzLaxar8WLkgbDFQ/exec");
-  }
+  requestProxyUrl.value = saveRequestProxy(
+    requestProxyJsonpEnabled.value
+      ? "https://script.google.com/macros/s/AKfycbw1jOd5EoWpPbhjCwaRgQr_LKZeOk9cN_O8wEsugF44dleFVVtz-iKzLaxar8WLkgbDFQ/exec"
+      : KAZU_DEFAULT_PROXY_URL,
+  );
   saveRequestProxyJsonp(requestProxyJsonpEnabled.value);
   restoreRequestProxyCheck();
 };

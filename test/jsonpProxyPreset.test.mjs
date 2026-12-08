@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import {
+  KAZU_DEFAULT_PROXY_URL,
   loadRequestProxy,
   loadRequestProxyJsonp,
   saveRequestProxy,
@@ -11,7 +12,7 @@ import {
 
 const expected = "https://script.google.com/macros/s/AKfycbw1jOd5EoWpPbhjCwaRgQr_LKZeOk9cN_O8wEsugF44dleFVVtz-iKzLaxar8WLkgbDFQ/exec";
 
-test("enabling JSONP selects and saves the configured proxy before checking it", (t) => {
+test("toggling JSONP selects and saves the correct proxy before checking it", (t) => {
   const original = globalThis.localStorage;
   const values = new Map();
   globalThis.localStorage = {
@@ -33,6 +34,7 @@ test("enabling JSONP selects and saves the configured proxy before checking it",
   const toggle = runInNewContext(match[0] + "\nhandleRequestProxyJsonpToggle;", {
     requestProxyJsonpEnabled,
     requestProxyUrl,
+    KAZU_DEFAULT_PROXY_URL,
     saveRequestProxy,
     saveRequestProxyJsonp,
     restoreRequestProxyCheck: () => checks.push([loadRequestProxy().url, loadRequestProxyJsonp()]),
@@ -46,13 +48,20 @@ test("enabling JSONP selects and saves the configured proxy before checking it",
 
   toggle();
   assert.equal(loadRequestProxyJsonp(), false);
-  assert.equal(loadRequestProxy().url, expected);
-  assert.deepEqual(checks[1], [expected, false]);
+  assert.equal(requestProxyUrl.value, KAZU_DEFAULT_PROXY_URL);
+  assert.equal(loadRequestProxy().url, KAZU_DEFAULT_PROXY_URL);
+  assert.deepEqual(checks[1], [KAZU_DEFAULT_PROXY_URL, false]);
 
   requestProxyUrl.value = saveRequestProxy("https://another.test/");
   toggle();
   assert.equal(requestProxyUrl.value, expected);
   assert.deepEqual(checks[2], [expected, true]);
+
+  requestProxyUrl.value = saveRequestProxy("https://manual.test/");
+  toggle();
+  assert.equal(requestProxyUrl.value, KAZU_DEFAULT_PROXY_URL);
+  assert.equal(loadRequestProxy().url, KAZU_DEFAULT_PROXY_URL);
+  assert.deepEqual(checks[3], [KAZU_DEFAULT_PROXY_URL, false]);
 });
 
 test("the default proxy reset button is hidden when JSONP is enabled", () => {
