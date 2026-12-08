@@ -54,3 +54,25 @@ test("enabling JSONP selects and saves the configured proxy before checking it",
   assert.equal(requestProxyUrl.value, expected);
   assert.deepEqual(checks[2], [expected, true]);
 });
+
+test("the default proxy reset button is hidden when JSONP is enabled", () => {
+  const source = readFileSync(new URL("../src/views/SettingsView.vue", import.meta.url), "utf8");
+  const match = source.match(/v-if="([^"]+)"\s+type="button"\s+class="proxy-default-button"/);
+  assert.ok(match);
+  const defaultUrl = "https://default.test/";
+  for (const [enabled, url, visible] of [
+    [true, defaultUrl, false],
+    [true, expected, false],
+    [true, "", false],
+    [false, defaultUrl, false],
+    [false, expected, true],
+    [false, "", true],
+    [false, " " + defaultUrl + " ", false],
+  ]) {
+    assert.equal(runInNewContext(match[1], {
+      requestProxyJsonpEnabled: enabled,
+      requestProxyUrl: url,
+      KAZU_DEFAULT_PROXY_URL: defaultUrl,
+    }), visible);
+  }
+});

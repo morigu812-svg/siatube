@@ -46,7 +46,7 @@
             未設定の場合はサイト既定のURLが自動設定されます。<br>API通信は設定したプロキシを経由します。空欄にすると無効になります。
           </small>
           <button
-            v-if="requestProxyUrl.trim() !== KAZU_DEFAULT_PROXY_URL"
+            v-if="!requestProxyJsonpEnabled && requestProxyUrl.trim() !== KAZU_DEFAULT_PROXY_URL"
             type="button"
             class="proxy-default-button"
             @click="handleRequestProxyUrlCommit(KAZU_DEFAULT_PROXY_URL)"
