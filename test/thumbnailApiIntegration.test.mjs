@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { channel, playlist, search, video } from "../src/services/api/siatubeApi.js";
+import { channel, playlist, search, video, setEmbeddedThumbnailPreference } from "../src/services/api/siatubeApi.js";
 import { __resetThumbnailSourceForTests } from "../src/services/network/thumbnailSource.js";
 import {
   __resetGuardSessionForTests,
@@ -238,4 +238,21 @@ test("aborting during route detection prevents the API request", async (t) => {
   assert.equal(fetched, false);
   // Other callers can still share this probe after one caller aborts.
   pendingImage.onerror?.();
+});
+
+test("embedded image preference uses the existing authenticated API data format", async (t) => {
+  const images = installGlobals(t, { youtube: true, proxy: true });
+  setEmbeddedThumbnailPreference(true);
+  t.after(() => setEmbeddedThumbnailPreference(false));
+  const requests = [];
+  globalThis.fetch = async input => {
+    requests.push(new URL(input));
+    return jsonResponse({ items: [{ videoId: VIDEO_ID, thumbnail: DATA_IMAGE }] });
+  };
+  const payload = await search("猫", { retries: 0 });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].searchParams.get("img"), "txt");
+  assert.equal(requests[0].searchParams.get("guard_sid"), SESSION_ID);
+  assert.equal(payload.items[0].thumbnail, DATA_IMAGE);
+  assert.equal(images.length, 0);
 });

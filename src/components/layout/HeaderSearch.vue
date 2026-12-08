@@ -38,7 +38,7 @@
       aria-label="トップページへ戻る"
     >
       <span class="brand-play-icon" aria-hidden="true"></span>
-      <span class="brand-name">siatube</span>
+      <span class="brand-name">KazuTube</span>
     </button>
     <form
       @submit.prevent="submitSearch"

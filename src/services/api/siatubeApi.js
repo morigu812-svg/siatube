@@ -503,13 +503,19 @@ export async function getJson(path, options = {}) {
   );
 }
 
+let preferEmbeddedThumbnails = false;
+
+export function setEmbeddedThumbnailPreference(enabled) {
+  preferEmbeddedThumbnails = enabled === true;
+}
+
 async function getThumbnailJson(path, options = {}, videoId = "") {
   const { signal } = options;
   if (signal?.aborted) throw abortError(signal);
 
   let mode;
   try {
-    mode = await selectThumbnailMode({ signal });
+    mode = preferEmbeddedThumbnails ? "txt" : await selectThumbnailMode({ signal });
   } catch (error) {
     if (signal?.aborted) throw abortError(signal);
     throw error;

@@ -23,7 +23,7 @@
       />
     </main>
     <footer class="footer">
-      <p style="margin-block-start: 1px; color: var(--text-primary);">しあtube</p>
+      <p style="margin-block-start: 1px; color: var(--text-primary);">KazuTube</p>
       <p style="color: var(--text-primary);">
         <a href="https://github.com/ajgpw/siatube" target="_blank" rel="noopener noreferrer">GitHub</a> |
         <a href="https://line.me/ti/g2/PT62G9W_N5WOkD7VECW3tftJlCn2KTJIVt6k7g" target="_blank" rel="noopener noreferrer">LINE</a> |
@@ -74,7 +74,7 @@ export default {
     },
   },
   created() {
-    document.title = "しあチューブ - ホーム";
+    document.title = "KazuTube - ホーム";
     this.fetchTrendData();
   },
   methods: {

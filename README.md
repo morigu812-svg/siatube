@@ -1,4 +1,6 @@
-# しあTube
+# KazuTube — CYBER EDITION
+
+しあTubeをベースとしたカスタムUIです。原著作権・MITライセンスは [LICENSE](LICENSE) を参照してください。以下の連絡先・コミュニティは元プロジェクトのものです。
 
 ```sh
 npm ci

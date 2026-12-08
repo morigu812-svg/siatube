@@ -82,3 +82,56 @@ body {
   outline: 2px solid var(--accent-color);
   outline-offset: 2px;
 }
+
+/* KazuTube — CYBER EDITION */
+html:root,html:root.dark-mode {
+  color-scheme:dark;
+  --bg-primary:#060b15;--bg-secondary:#101b2b;
+  --text-primary:#e5f4ff;--text-secondary:#8ca5bf;
+  --border-color:#203c50;--hover-bg:#132b40;
+  --accent-color:#00e5ff;--accent-weak:#70edff;--accent-dark:#009dbb;--on-accent:#041019;
+  --normal-color:#e5f4ff;--normal-text:#e5f4ff;--normal-back-color:#0b1422;--svg-color:#00e5ff;
+  --search-border:#24546a;--link-color:#00e5ff;--link-hover:#a78bfa;--subscription-bc-collar:#00e5ff;
+  --video-meta-bg:#101b2b;--description-bg:#0c1726;--download-button:#173449;
+  --ui-dark:#101b2b;--ui-darker:#142438;--ui-darker2:#20394d;
+}
+body {background-color:#060b15!important;background-image:linear-gradient(rgba(0,229,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.025) 1px,transparent 1px);background-size:32px 32px;}
+.header-wrapper {background:#080f1c!important;border-bottom:1px solid #00e5ff55!important;box-shadow:0 2px 18px #00e5ff12!important;}
+.home-button {background:transparent!important;}
+.brand-name {color:#70edff!important;font-weight:900!important;letter-spacing:1px!important;text-shadow:0 0 12px #00e5ff66!important;}
+.brand-play-icon {background:#00e5ff!important;border-radius:0!important;clip-path:polygon(20% 0,100% 0,100% 70%,80% 100%,0 100%,0 30%);}
+.brand-play-icon::after {border-left-color:#060b15!important;}
+.sidebar {background:#080f1c!important;border-color:#00e5ff33!important;}
+.sidebar-item {border:1px solid transparent;border-radius:5px!important;transition:background .15s,color .15s;}
+.sidebar-item:hover,.sidebar-item.active {background:#00e5ff15!important;color:#00e5ff!important;border-color:#00e5ff44;}
+.search-input {background:#101b2b!important;border-color:#24546a!important;border-radius:5px 0 0 5px!important;color:#e5f4ff!important;}
+.search-input:focus {border-color:#00e5ff!important;}
+.search-button {background:#102a3a!important;border-color:#24546a!important;border-radius:0 5px 5px 0!important;}
+.search-button img {filter:brightness(0) invert(1);}
+.suggestions-list {background:#101b2b!important;border-color:#24546a!important;}
+.video-item,.content-card,.playlist-card {border-radius:7px!important;transition:background .15s,box-shadow .15s;}
+.thumbnail,.thumbnail-wrapper,.thumbnail-frame,.thumb-wrapper {border-radius:6px!important;}
+.thumbnail-wrapper,.thumbnail-frame,.thumb-wrapper {background-color:#101b2b;}
+.thumbnail-wrapper img,.thumbnail-frame img,.thumb-wrapper img {image-rendering:auto;}
+.video-item:hover,.content-card:hover,.playlist-card:hover {background-color:#101b2b!important;box-shadow:0 0 0 1px #00e5ff55;}
+.video-title,.card-title {color:#e5f4ff!important;}
+.video-meta,.video-metadata {color:#8ca5bf!important;}
+.category-nav button {background:#101b2b!important;color:#b8ccde!important;border:1px solid #203c50!important;border-radius:5px!important;}
+.category-nav button.active,.category-nav button:hover {background:#00e5ff22!important;border-color:#00e5ff!important;color:#00e5ff!important;}
+.settings-modal,.playlist-modal,.collab-modal,.player-settings-dialog {background:#0c1625!important;color:#e5f4ff!important;border:1px solid #24546a!important;border-radius:8px!important;}
+.settings-modal-header {border-bottom:1px solid #203c50!important;}
+input,select,textarea {accent-color:#00e5ff;}
+.video-description {background:#101b2b!important;border:1px solid #203c50;}
+.video-container {border-radius:6px;}
+::-webkit-scrollbar {width:6px;height:6px;}
+::-webkit-scrollbar-track {background:#060b15;}
+::-webkit-scrollbar-thumb {background:#24546a;border-radius:4px;}
+::selection {background:#00e5ff;color:#060b15;}
+@media(max-width:789px) {
+  .brand-name {display:block!important;font-size:14px!important;letter-spacing:0!important;}
+  .brand-play-icon {width:23px!important;height:17px!important;}
+  .header-search {min-width:0;}
+}
+@media(prefers-reduced-motion:reduce) {
+  .video-item,.content-card,.sidebar-item {transition:none!important;}
+}
