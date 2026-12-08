@@ -86,6 +86,8 @@ body {
 /* KazuTube — CYBER EDITION */
 html:root,html:root.dark-mode {
   color-scheme:dark;
+  min-height:100%;
+  background-color:#060b15;
   --bg-primary:#060b15;--bg-secondary:#101b2b;
   --text-primary:#e5f4ff;--text-secondary:#8ca5bf;
   --border-color:#203c50;--hover-bg:#132b40;
@@ -95,7 +97,7 @@ html:root,html:root.dark-mode {
   --video-meta-bg:#101b2b;--description-bg:#0c1726;--download-button:#173449;
   --ui-dark:#101b2b;--ui-darker:#142438;--ui-darker2:#20394d;
 }
-body {background-color:#060b15!important;background-image:linear-gradient(rgba(0,229,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.025) 1px,transparent 1px);background-size:32px 32px;}
+body {margin:0;min-height:100vh;min-height:100dvh;background-color:#060b15!important;background-image:linear-gradient(rgba(0,229,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.025) 1px,transparent 1px);background-size:32px 32px;}
 .header-wrapper {background:#080f1c!important;border-bottom:1px solid #00e5ff55!important;box-shadow:0 2px 18px #00e5ff12!important;}
 .home-button {background:transparent!important;}
 .brand-name {color:#70edff!important;font-weight:900!important;letter-spacing:1px!important;text-shadow:0 0 12px #00e5ff66!important;}
