@@ -533,6 +533,7 @@
 <script>
 import { video as fetchVideo } from "@/services/api/siatubeApi.js";
 import { resolveThumbnailSource } from "@/services/network/thumbnailSource.js";
+import { thumbnailPresentation } from "@/services/media/thumbnailQuality.js";
 import { addVideoToHistory } from "@/services/storage/historyManager.js";
 import PlaylistComponent from "@/components/playlist/Playlist.vue";
 import Comment from "@/components/video/Comment.vue";
@@ -688,7 +689,7 @@ export default {
         if (item.type === "playlist") {
           return {
             type: item.type,
-            base64imge: item.thumbnail || item.thumbnails?.[0]?.url || "",
+            ...thumbnailPresentation(item),
             badge: "",
             title: item.title || "",
             metadataRow1: "再生リスト",
@@ -702,7 +703,7 @@ export default {
         } else {
           return {
             type: item.type,
-            base64imge: item.thumbnail || item.thumbnails?.[0]?.url || "",
+            ...thumbnailPresentation(item),
             badge: item.badge || "",
             title: item.title || "",
             metadataRow1: item.channelName || "",
