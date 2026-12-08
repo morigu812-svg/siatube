@@ -256,3 +256,43 @@ test("embedded image preference uses the existing authenticated API data format"
   assert.equal(payload.items[0].thumbnail, DATA_IMAGE);
   assert.equal(images.length, 0);
 });
+
+test("embedded search format errors fall back to ordinary image URLs", async (t) => {
+  installGlobals(t, { youtube: true });
+  setEmbeddedThumbnailPreference(true);
+  t.after(() => setEmbeddedThumbnailPreference(false));
+  const requests = [];
+  globalThis.fetch = async input => {
+    const url = new URL(input);
+    requests.push(url);
+    if (url.searchParams.get("img") === "txt") {
+      return jsonResponse({ code: "IMAGE_FORMAT_ERROR" }, 415);
+    }
+    return jsonResponse({ items: [{ videoId: VIDEO_ID, thumbnail: YOUTUBE_IMAGE }], continuationToken: "next" });
+  };
+  const payload = await search({ q: "猫", token: "page2" }, { retries: 0 });
+  assert.deepEqual(requests.map(url => url.searchParams.get("img")), ["txt", "youtube"]);
+  for (const url of requests) {
+    assert.equal(url.searchParams.get("q"), "猫");
+    assert.equal(url.searchParams.get("token"), "page2");
+    assert.equal(url.searchParams.get("guard_sid"), SESSION_ID);
+  }
+  assert.equal(payload.items[0].thumbnail, YOUTUBE_IMAGE);
+  assert.equal(payload.continuationToken, "next");
+});
+
+test("embedded search does not retry access denials or rate limits with another image format", async (t) => {
+  installGlobals(t, { youtube: true });
+  setEmbeddedThumbnailPreference(true);
+  t.after(() => setEmbeddedThumbnailPreference(false));
+  for (const [status, code] of [[403, "FORBIDDEN"], [429, "RATE_LIMITED"], [451, "RESTRICTED"]]) {
+    const requests = [];
+    globalThis.fetch = async input => {
+      requests.push(new URL(input));
+      return jsonResponse({ code }, status);
+    };
+    await assert.rejects(search("猫", { retries: 0 }));
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].searchParams.get("img"), "txt");
+  }
+});

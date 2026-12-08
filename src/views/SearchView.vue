@@ -47,6 +47,15 @@ import VideoList from "@/components/video/VideoList.vue";
 import { search as searchSiaTube } from "@/services/api/siatubeApi.js";
 import { normalizeSearchItems } from "@/services/api/siatubeAdapters.js";
 
+function searchErrorMessage(error, fallback) {
+  if (error?.connectionFailure) return error.message;
+  if (error?.code === "TIMEOUT") return fallback + "（タイムアウト）";
+  if (Number.isInteger(error?.status) && error.status >= 400 && error.status <= 599) {
+    return fallback + "（HTTP " + error.status + "）";
+  }
+  return fallback;
+}
+
 export default {
   components: { VideoList },
   props: {
@@ -128,13 +137,9 @@ export default {
         console.warn("fetchSearchResults error:", e);
         if (sequence === this.searchSequence) {
           if (append) {
-            this.loadMoreError = e?.connectionFailure
-              ? e.message
-              : "検索結果の追加取得に失敗しました";
+            this.loadMoreError = searchErrorMessage(e, "検索結果の追加取得に失敗しました");
           } else {
-            this.error = e?.connectionFailure
-              ? e.message
-              : "検索APIの取得に失敗しました";
+            this.error = searchErrorMessage(e, "検索APIの取得に失敗しました");
           }
           if (!append) this.videos = [];
         }
