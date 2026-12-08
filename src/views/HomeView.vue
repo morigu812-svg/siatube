@@ -31,7 +31,7 @@
       </p>
       <div class="Accesscount">
         表示回数
-        <img src="https://count.getloli.com/@:siatube?name=%3Asiatube&theme=minecraft&padding=7&offset=0&align=top&scale=1&pixelated=1&darkmode=auto" style="width: 50%; max-width: 380px;">
+        <img loading="lazy" decoding="async" src="https://count.getloli.com/@:siatube?name=%3Asiatube&theme=minecraft&padding=7&offset=0&align=top&scale=1&pixelated=1&darkmode=auto" style="width: 50%; max-width: 380px;">
       </div>
       <div style="color: var(--text-secondary);">バージョン{{ appVersion }}</div>
     </footer>
@@ -41,6 +41,7 @@
 <script>
 import VideoList from "@/components/video/VideoList.vue";
 import { APP_VERSION } from "@/config/version.js";
+import { loadTrendData } from "@/services/api/trendCache.js";
 
 export default {
   components: { VideoList },
@@ -82,10 +83,7 @@ export default {
       this.loading = true;
       this.error = null;
       try {
-        const res = await fetch("https://raw.githubusercontent.com/ajgpw/youtubedata/refs/heads/main/trend-base64.json", {redirect: "follow",});
-        if (!res.ok) throw new Error("データ取得失敗");
-        const data = await res.json();
-        this.trend = data;
+        this.trend = await loadTrendData();
       } catch (e) {
         this.error = e?.message || "データ取得失敗";
       } finally {

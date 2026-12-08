@@ -2,7 +2,7 @@
   <section>
     <h2 style="margin-inline-start: 7px; color: var(--text-primary);">{{ title }}</h2>
     <ul class="video-list">
-      <li v-for="video in videos" :key="`${video.type}:${video.id}:${video.playlistId || ''}`" class="video-item">
+      <li v-for="(video, index) in videos" :key="`${video.type}:${video.id}:${video.playlistId || ''}`" class="video-item">
         <!-- 動画 -->
         <template v-if="video.type !== 'channel'">
           <router-link :to="videoRoute(video)" class="thumbnail-link">
@@ -12,6 +12,8 @@
             >
               <img
                 :src="preferredThumbnail(video)"
+                :loading="index < 6 ? 'eager' : 'lazy'"
+                decoding="async"
                 :alt="video.title"
                 @error="onImageError($event, video)"
               />
@@ -35,6 +37,8 @@
               <div class="channel-info">
                 <img 
                   :src="video.channelIcon"
+                  loading="lazy"
+                  decoding="async"
                   :alt="video.channel + 'のアイコン'"
                   class="channel-icon"
                   @error="onChannelIconError"
@@ -56,6 +60,8 @@
             <div class="channel-thumbnail-wrapper">
               <img
                 :src="video.channelIcon || video.icon"
+                :loading="index < 6 ? 'eager' : 'lazy'"
+                decoding="async"
                 :alt="video.channel || video.name + 'のアイコン'"
                 class="channel-icon-large"
                 @error="onChannelIconError"

@@ -42,6 +42,8 @@
             <div class="thumbnail-wrapper small-thumb">
               <img
                 :src="item.thumbnail || getPrimaryThumbnail(item.videoId)"
+                loading="lazy"
+                decoding="async"
                 class="thumbnail"
                 @error="onImageError($event, item.videoId)"
               />
@@ -74,6 +76,8 @@
             <div class="thumbnail-wrapper">
               <img
                 :src="item.thumbnail || getPrimaryThumbnail(item.videoId)"
+                loading="lazy"
+                decoding="async"
                 class="thumbnail"
                 @error="onImageError($event, item.videoId)"
               />
