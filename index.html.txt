@@ -50,7 +50,7 @@
         }
       }
     </script>
-    <script type="module" crossorigin src="./assets/index-B_kiDVg1.js"></script>
+    <script type="module" crossorigin src="./assets/index-hq-00fbe414759e.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-DMrp2HbZ.css">
   </head>
 

@@ -11,9 +11,9 @@
               :data-duration="formatDuration(video.duration)"
             >
               <img
-                :src="video.thumbnails?.medium?.url || video.thumbnails?.standard?.url || getPrimaryThumbnail(video.id)"
+                :src="preferredThumbnail(video)"
                 :alt="video.title"
-                @error="onImageError($event, video.id)"
+                @error="onImageError($event, video)"
               />
 
             </div>
@@ -112,10 +112,29 @@ export default {
       }
       return { path: "/watch", query };
     },
-    onImageError(event, id) {
-      if (!event.target.dataset.error) {
-        event.target.src = getPrimaryThumbnail(id);
-        event.target.dataset.error = true;
+    thumbnailCandidates(video) {
+      const sources = [
+        video.thumbnails?.standard?.url,
+        video.thumbnails?.medium?.url,
+        video.thumbnails?.default?.url,
+      ].filter((source) => typeof source === "string" && source.length > 0);
+      const isEmbedded = (source) => source.startsWith("data:image/");
+      return [...new Set([
+        ...sources.filter(isEmbedded),
+        ...sources.filter((source) => !isEmbedded(source)),
+      ])];
+    },
+    preferredThumbnail(video) {
+      return this.thumbnailCandidates(video)[0] || getPrimaryThumbnail(video.id);
+    },
+    onImageError(event, video) {
+      const img = event.target;
+      const candidates = this.thumbnailCandidates(video);
+      const primary = getPrimaryThumbnail(video.id);
+      if (primary && !candidates.includes(primary)) candidates.push(primary);
+      const index = candidates.indexOf(img.getAttribute("src") || "");
+      if (index >= 0 && index + 1 < candidates.length) {
+        img.src = candidates[index + 1];
       }
     },
     onChannelIconError(event) {
