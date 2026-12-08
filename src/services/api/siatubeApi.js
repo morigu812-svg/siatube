@@ -509,30 +509,25 @@ export function setEmbeddedThumbnailPreference(enabled) {
   preferEmbeddedThumbnails = enabled === true;
 }
 
-// Retry only technical image-format failures, never access denials or rate limits.
-function canRetrySearchWithoutEmbeddedImages(error) {
-  if (!error || error.name === "AbortError" || error.unavailable) return false;
-  if ([401, 403, 407, 429, 451].includes(error.status)) return false;
-  if (/guard|challenge|auth|forbidden|denied|block|rate.?limit|restricted/i.test(String(error.code || ""))) return false;
-  return error.code === "TIMEOUT" || [400, 408, 413, 415, 422, 500, 502, 503, 504].includes(error.status);
-}
-
-function searchThumbnailRequestOptions(options, mode, preferredSearch) {
-  if (!preferredSearch) return options;
-  // Bound only the image-heavy search request so it cannot hang indefinitely.
-  const max = mode === "txt" ? 15000 : 30000;
-  const configured = Number(options.timeout);
-  return {
-    ...options,
-    timeout: configured > 0 ? Math.min(configured, max) : max,
-    respectDisabledTimeouts: false,
-    retries: 0,
-  };
-}
-
 async function getThumbnailJson(path, options = {}, videoId = "") {
   const { signal } = options;
   if (signal?.aborted) throw abortError(signal);
+
+  // Search results should not wait for server-side image encoding. Use the
+  // ordinary image URL format on the existing authenticated connection.
+  // A failed search is reported as-is, not retried through another route.
+  if (preferEmbeddedThumbnails && path === "/api/search") {
+    const configured = Number(options.timeout);
+    const payload = await getJson(path, {
+      ...options,
+      timeout: configured > 0 ? Math.min(configured, 30000) : 30000,
+      respectDisabledTimeouts: false,
+      retries: 0,
+      query: { ...options.query, img: "youtube" },
+    });
+    if (signal?.aborted) throw abortError(signal);
+    return normalizeThumbnailPayload(payload, { mode: "youtube", videoId });
+  }
 
   let mode;
   try {
@@ -543,22 +538,11 @@ async function getThumbnailJson(path, options = {}, videoId = "") {
   }
   if (signal?.aborted) throw abortError(signal);
 
-  const preferredSearch = preferEmbeddedThumbnails && path === "/api/search";
   const request = (img) => getJson(path, {
-    ...searchThumbnailRequestOptions(options, img, preferredSearch),
+    ...options,
     query: { ...options.query, img },
   });
-  let payload;
-  try {
-    payload = await request(mode);
-  } catch (error) {
-    if (signal?.aborted) throw abortError(signal);
-    if (!preferredSearch || mode !== "txt" || !canRetrySearchWithoutEmbeddedImages(error)) throw error;
-    // Same authenticated endpoint, ordinary URL-format response; search results
-    // must remain usable even when high-volume embedded images fail.
-    mode = "youtube";
-    payload = await request(mode);
-  }
+  let payload = await request(mode);
   if (mode === "url") {
     // The first API request may establish or renew the authenticated session.
     // Test the image proxy with that session before exposing its image URLs.

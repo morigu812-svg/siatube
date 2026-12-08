@@ -240,59 +240,54 @@ test("aborting during route detection prevents the API request", async (t) => {
   pendingImage.onerror?.();
 });
 
-test("embedded image preference uses the existing authenticated API data format", async (t) => {
+test("KazuTube search uses the lightweight URL response with no image preflight", async (t) => {
   const images = installGlobals(t, { youtube: true, proxy: true });
   setEmbeddedThumbnailPreference(true);
   t.after(() => setEmbeddedThumbnailPreference(false));
   const requests = [];
   globalThis.fetch = async input => {
     requests.push(new URL(input));
-    return jsonResponse({ items: [{ videoId: VIDEO_ID, thumbnail: DATA_IMAGE }] });
+    return jsonResponse({ items: [{ videoId: VIDEO_ID, thumbnail: YOUTUBE_IMAGE }], continuationToken: "next" });
   };
-  const payload = await search("猫", { retries: 0 });
+  const payload = await search({q: "猫", token:"page2"}, { retries: 0 });
   assert.equal(requests.length, 1);
-  assert.equal(requests[0].searchParams.get("img"), "txt");
+  assert.equal(requests[0].searchParams.get("img"), "youtube");
+  assert.equal(requests[0].searchParams.get("q"), "猫");
+  assert.equal(requests[0].searchParams.get("token"), "page2");
   assert.equal(requests[0].searchParams.get("guard_sid"), SESSION_ID);
-  assert.equal(payload.items[0].thumbnail, DATA_IMAGE);
+  assert.equal(payload.items[0].thumbnail, YOUTUBE_IMAGE);
+  assert.equal(payload.continuationToken, "next");
   assert.equal(images.length, 0);
 });
 
-test("embedded search format errors fall back to ordinary image URLs", async (t) => {
+test("fast search does not automatically retry failed requests or change routes", async (t) => {
   installGlobals(t, { youtube: true });
+  setEmbeddedThumbnailPreference(true);
+  t.after(() => setEmbeddedThumbnailPreference(false));
+  for (const [status, code] of [[403,"FORBIDDEN"],[415,"IMAGE_FORMAT_ERROR"],[429,"RATE_LIMITED"],[451,"RESTRICTED"],[503,"UNAVAILABLE"]]) {
+    const requests = [];
+    globalThis.fetch = async input => {
+      requests.push(new URL(input));
+      return jsonResponse({code}, status);
+    };
+    await assert.rejects(search("猫", {retries: 0}));
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].searchParams.get("img"), "youtube");
+  }
+});
+
+test("existing non-search embedded image mode remains unchanged", async (t) => {
+  const images = installGlobals(t, { youtube: true });
   setEmbeddedThumbnailPreference(true);
   t.after(() => setEmbeddedThumbnailPreference(false));
   const requests = [];
   globalThis.fetch = async input => {
-    const url = new URL(input);
-    requests.push(url);
-    if (url.searchParams.get("img") === "txt") {
-      return jsonResponse({ code: "IMAGE_FORMAT_ERROR" }, 415);
-    }
-    return jsonResponse({ items: [{ videoId: VIDEO_ID, thumbnail: YOUTUBE_IMAGE }], continuationToken: "next" });
+    requests.push(new URL(input));
+    return jsonResponse({thumbnail: DATA_IMAGE});
   };
-  const payload = await search({ q: "猫", token: "page2" }, { retries: 0 });
-  assert.deepEqual(requests.map(url => url.searchParams.get("img")), ["txt", "youtube"]);
-  for (const url of requests) {
-    assert.equal(url.searchParams.get("q"), "猫");
-    assert.equal(url.searchParams.get("token"), "page2");
-    assert.equal(url.searchParams.get("guard_sid"), SESSION_ID);
-  }
-  assert.equal(payload.items[0].thumbnail, YOUTUBE_IMAGE);
-  assert.equal(payload.continuationToken, "next");
-});
-
-test("embedded search does not retry access denials or rate limits with another image format", async (t) => {
-  installGlobals(t, { youtube: true });
-  setEmbeddedThumbnailPreference(true);
-  t.after(() => setEmbeddedThumbnailPreference(false));
-  for (const [status, code] of [[403, "FORBIDDEN"], [429, "RATE_LIMITED"], [451, "RESTRICTED"]]) {
-    const requests = [];
-    globalThis.fetch = async input => {
-      requests.push(new URL(input));
-      return jsonResponse({ code }, status);
-    };
-    await assert.rejects(search("猫", { retries: 0 }));
-    assert.equal(requests.length, 1);
-    assert.equal(requests[0].searchParams.get("img"), "txt");
-  }
+  const payload = await channel("UCexample", {retries:0});
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].searchParams.get("img"), "txt");
+  assert.equal(payload.thumbnail, DATA_IMAGE);
+  assert.equal(images.length,0);
 });

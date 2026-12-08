@@ -14,6 +14,7 @@
     </div>
 
     <!-- 成功時の動画リスト -->
+    <p v-if="!loading && !error && searchTiming" style="color:var(--text-secondary);font-size:12px;text-align:right;padding:0 8px;margin:8px 0;">通信 {{ searchTiming.request }}秒・表示準備 {{ searchTiming.prepare }}秒</p>
     <VideoList
       v-if="!loading && !error && videos.length"
       :videos="videos"
@@ -76,6 +77,7 @@ export default {
       loadMoreError: null,
       searchSequence: 0,
       activeSearchKey: null,
+      searchTiming: null,
     };
   },
   watch: {
@@ -89,6 +91,7 @@ export default {
         } else {
           this.searchSequence += 1;
           this.activeSearchKey = null;
+          this.searchTiming = null;
           this.videos = [];
           this.continuationToken = null;
           this.loading = false;
@@ -120,16 +123,23 @@ export default {
       if (append) this.loadMoreError = null;
       else this.error = null;
       if (!append) {
+        this.searchTiming = null;
         this.loadMoreError = null;
         this.videos = [];
         this.continuationToken = null;
       }
 
       try {
+        const started = performance.now();
         const data = await searchSiaTube({ query: token ? "" : q, token });
         if (sequence !== this.searchSequence) return;
 
+        const received = performance.now();
         const incoming = normalizeSearchItems(data?.items);
+        this.searchTiming = {
+          request: ((received - started) / 1000).toFixed(2),
+          prepare: ((performance.now() - received) / 1000).toFixed(2),
+        };
         if (append) {
           const seen = new Set(
             this.videos.map((item) => `${item.type}:${item.id}:${item.playlistId || ""}`)
