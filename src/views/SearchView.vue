@@ -1,9 +1,7 @@
 <template>
   <div>
     <!-- 通常読み込み中 -->
-    <div v-if="loading || retrying" class="loading">
-      {{ retrying ? "再読み込み中…" : "読み込み中…" }}
-    </div>
+    <KazuSkeleton v-if="loading || retrying" variant="grid" :count="6" label="検索結果を読み込んでいます" heading />
 
     <!-- エラー表示 -->
     <div v-if="error" class="error">
@@ -20,6 +18,8 @@
       :videos="videos"
       :title="`検索結果: ${query}`"
     />
+
+    <KazuSkeleton v-if="loadingMore && !loading && !error" variant="grid" :count="3" label="検索結果をさらに読み込んでいます" />
 
     <!-- 検索結果なし -->
     <div v-if="!loading && !error && videos.length === 0" class="no-results">

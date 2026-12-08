@@ -513,9 +513,9 @@ async function getThumbnailJson(path, options = {}, videoId = "") {
   const { signal } = options;
   if (signal?.aborted) throw abortError(signal);
 
-  // Search results should not wait for server-side image encoding. Use the
-  // ordinary image URL format on the existing authenticated connection.
-  // A failed search is reported as-is, not retried through another route.
+  // Restore the embedded image response used before the URL-only regression.
+  // Keep a single request on the existing authenticated endpoint; do not
+  // retry the search or change routes if the request fails.
   if (preferEmbeddedThumbnails && path === "/api/search") {
     const configured = Number(options.timeout);
     const payload = await getJson(path, {
@@ -523,10 +523,10 @@ async function getThumbnailJson(path, options = {}, videoId = "") {
       timeout: configured > 0 ? Math.min(configured, 30000) : 30000,
       respectDisabledTimeouts: false,
       retries: 0,
-      query: { ...options.query, img: "youtube" },
+      query: { ...options.query, img: "txt" },
     });
     if (signal?.aborted) throw abortError(signal);
-    return normalizeThumbnailPayload(payload, { mode: "youtube", videoId });
+    return normalizeThumbnailPayload(payload, { mode: "txt", videoId });
   }
 
   let mode;

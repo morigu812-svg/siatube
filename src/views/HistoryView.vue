@@ -11,9 +11,7 @@
       </button>
     </div>
 
-    <div v-if="loading" class="loading-msg">
-      読み込み中...
-    </div>
+    <KazuSkeleton v-if="loading" variant="history" :count="4" label="履歴を読み込んでいます" />
 
     <div v-else-if="videos.length === 0" class="empty-msg">
       視聴履歴がありません<br>プライベートモードの場合、正しく動作しない場合があります。

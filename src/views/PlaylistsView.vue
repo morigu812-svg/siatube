@@ -17,8 +17,8 @@
         </div>
       </transition>
 
-      <div v-if="loading" class="loading-msg">読み込み中...</div>
-      <div v-else-if="playlists.length === 0" class="empty-msg">プレイリストがありません</div>
+      <KazuSkeleton v-if="loading && playlists.length === 0" variant="library" :count="4" label="ライブラリを読み込んでいます" />
+      <div v-else-if="!loading && playlists.length === 0" class="empty-msg">プレイリストがありません</div>
 
       <div class="playlists-grid">
         <div v-for="pl in playlists" :key="pl.id" class="playlist-card" @click="select(pl)">

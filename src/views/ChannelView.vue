@@ -1,6 +1,6 @@
 <template>
   <main class="channel-page">
-    <section v-if="loadingChannel" class="channel-shell loading-shell" aria-busy="true">
+    <section v-if="loadingChannel" class="channel-shell loading-shell" role="status" aria-label="チャンネル情報を読み込んでいます" aria-busy="true">
       <div class="skeleton banner-skeleton"></div>
       <div class="loading-identity">
         <div class="skeleton avatar-skeleton"></div>

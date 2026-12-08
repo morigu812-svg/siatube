@@ -14,7 +14,7 @@
     </div>
 
     <!-- ローディング表示 -->
-    <p v-if="loading" style="color: var(--text-primary);">コメントを読み込み中...</p>
+    <KazuSkeleton v-if="loading" variant="comment" :count="3" label="コメントを読み込んでいます" />
 
     <!-- コメントリスト -->
     <ul v-else-if="comments.length > 0" class="comment-list">
@@ -126,6 +126,7 @@
       </li>
     </ul>
 
+    <KazuSkeleton v-if="loadingMore && !loading" variant="comment" :count="2" label="コメントをさらに読み込んでいます" />
     <div v-if="comments.length && nextContinuation" class="comments-more">
       <button type="button" class="retry-btn" :disabled="loadingMore" @click="fetchMoreComments">
         {{ loadingMore ? "さらに読み込み中…" : "コメントをさらに表示" }}

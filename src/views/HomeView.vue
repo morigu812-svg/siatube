@@ -13,7 +13,7 @@
     </nav>
 
     <main>
-      <div v-if="loading" class="loading">読み込み中...</div>
+      <KazuSkeleton v-if="loading" variant="grid" :count="6" label="急上昇の動画を読み込んでいます" heading />
       <div v-if="error" class="error">{{ error }}</div>
 
       <VideoList

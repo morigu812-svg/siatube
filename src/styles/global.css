@@ -135,3 +135,58 @@ input,select,textarea {accent-color:#00e5ff;}
 @media(prefers-reduced-motion:reduce) {
   .video-item,.content-card,.sidebar-item {transition:none!important;}
 }
+
+
+/* KazuTube loading states. Animate one group, not each placeholder. */
+.kazu-skeleton {min-width:0;width:100%;box-sizing:border-box;}
+.kazu-skeleton-sr {position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0;}
+.kazu-skeleton-content {animation:kazu-skeleton-pulse 1.8s ease-in-out infinite;}
+.kazu-skeleton-items {display:grid;gap:12px;}
+.kazu-skeleton-item {min-width:0;overflow:hidden;}
+.kazu-skeleton-shape {display:block;background:#1d3045;border-radius:6px;min-width:0;}
+.kazu-skeleton-heading {width:min(220px,55%);height:21px;margin:12px 10px 4px;}
+.kazu-skeleton-thumb {aspect-ratio:16/9;width:100%;height:auto;border-radius:6px;}
+.kazu-skeleton-copy {display:flex;flex:1;min-width:0;flex-direction:column;gap:9px;}
+.kazu-skeleton-line {height:15px;width:92%;}
+.kazu-skeleton-line-mid {height:12px;width:71%;}
+.kazu-skeleton-line-short {height:11px;width:45%;}
+.kazu-skeleton-avatar {width:32px;height:32px;flex:0 0 32px;border-radius:50%;}
+.kazu-skeleton-details {display:flex;gap:10px;padding:16px;min-height:78px;box-sizing:border-box;}
+.kazu-skeleton--grid .kazu-skeleton-items {grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:1.2rem;padding:10px;}
+.kazu-skeleton--grid .kazu-skeleton-item {background:var(--bg-primary,#060b15);border:1px solid var(--border-color,#203c50);border-radius:7px;max-width:450px;}
+.kazu-skeleton--library .kazu-skeleton-items {grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:16px;}
+.kazu-skeleton--library .kazu-skeleton-details {padding:12px 0 4px;min-height:60px;}
+.kazu-skeleton--rows .kazu-skeleton-item,.kazu-skeleton--history .kazu-skeleton-item,.kazu-skeleton--comment .kazu-skeleton-item {display:flex;align-items:flex-start;gap:12px;}
+.kazu-skeleton--rows .kazu-skeleton-thumb {width:clamp(90px,42%,168px);flex-shrink:0;}
+.kazu-skeleton--history .kazu-skeleton-item {padding:12px;border-radius:7px;background:var(--bg-secondary,#101b2b);}
+.kazu-skeleton--history .kazu-skeleton-thumb {width:clamp(100px,35%,250px);flex-shrink:0;}
+.kazu-skeleton--rows .kazu-skeleton-copy,.kazu-skeleton--history .kazu-skeleton-copy {padding-top:6px;}
+.kazu-skeleton--comment .kazu-skeleton-item {padding:8px 0;border-bottom:1px solid var(--border-color,#203c50);}
+.kazu-skeleton--comment .kazu-skeleton-line {width:min(140px,45%);}
+.kazu-skeleton--comment .kazu-skeleton-line-mid {width:94%;}
+.kazu-skeleton--comment .kazu-skeleton-line-short {width:65%;}
+.kazu-skeleton--menu .kazu-skeleton-item {padding:8px 0;}
+.player-loading {isolation:isolate;background:#080f1c!important;}
+.player-loading .player-loading-content {position:relative;z-index:1;}
+.kazu-player-placeholder {position:absolute;inset:8px;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;pointer-events:none;border-radius:6px;padding:14px;box-sizing:border-box;background:#132236;animation:kazu-skeleton-pulse 1.8s ease-in-out infinite;}
+.kazu-player-track {display:block;height:4px;background:#2b4259;border-radius:3px;}
+.kazu-player-controls {display:flex;align-items:center;gap:12px;}
+.kazu-player-controls .kazu-skeleton-shape {width:24px;height:14px;background:#2b4259;}
+.kazu-player-controls .kazu-player-time {width:56px;margin-right:auto;}
+.kazu-inline-skeleton {display:inline-block;flex:0 0 14px;width:14px;height:14px;border-radius:4px;background:#2b4259;animation:kazu-skeleton-pulse 1.8s ease-in-out infinite;}
+.loading-shell .skeleton,.watch-loading-state .watch-skeleton,.loading-related .watch-skeleton {background:#1d3045!important;animation:none!important;}
+.loading-shell,.loading-video-details,.loading-related {animation:kazu-skeleton-pulse 1.8s ease-in-out infinite;}
+@keyframes kazu-skeleton-pulse {0%,100%{opacity:.72;}50%{opacity:1;}}
+@media(max-width:789px) {
+  .kazu-skeleton--grid .kazu-skeleton-items {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+  .kazu-skeleton--grid .kazu-skeleton-item {max-width:none;}
+  .kazu-skeleton-details {padding:12px;gap:8px;}
+}
+@media(max-width:539px) {
+  .kazu-skeleton--grid .kazu-skeleton-items {grid-template-columns:minmax(0,1fr);padding:8px;}
+  .kazu-skeleton--history .kazu-skeleton-item {padding:8px;gap:8px;}
+  .kazu-player-placeholder {inset:4px;padding:8px;gap:8px;}
+}
+@media(prefers-reduced-motion:reduce) {
+  .kazu-skeleton-content,.kazu-player-placeholder,.kazu-inline-skeleton,.loading-shell,.loading-video-details,.loading-related {animation:none!important;opacity:1;}
+}

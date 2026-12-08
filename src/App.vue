@@ -8,7 +8,7 @@
   />
   <Sidebar :open="sidebarOpen" :is-watch-page="route.path === '/watch'" />
   <div v-if="guardProgressMessage" class="guard-progress" role="status" aria-live="polite">
-    <span class="guard-progress-spinner" aria-hidden="true"></span>
+    <span class="kazu-inline-skeleton" aria-hidden="true"></span>
     {{ guardProgressMessage }}
   </div>
   <main class="app-content" :class="{ 'sidebar-closed': !sidebarOpen, 'watch-page': route.path === '/watch' }">

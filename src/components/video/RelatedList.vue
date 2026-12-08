@@ -31,7 +31,7 @@
         </li>
       </ul>
     </template>
-    <p v-if="loadingMore" class="loading-more">関連動画をさらに取得中...</p>
+    <KazuSkeleton v-if="loadingMore" variant="rows" :count="2" label="関連動画をさらに読み込んでいます" />
   </aside>
 </template>
 

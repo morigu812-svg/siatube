@@ -6,8 +6,17 @@
     aria-live="polite"
     aria-label="動画を読み込んでいます"
   >
+    <div class="kazu-player-placeholder" aria-hidden="true">
+      <span class="kazu-player-track"></span>
+      <div class="kazu-player-controls">
+        <span class="kazu-skeleton-shape"></span>
+        <span class="kazu-skeleton-shape"></span>
+        <span class="kazu-skeleton-shape kazu-player-time"></span>
+        <span class="kazu-skeleton-shape"></span>
+        <span class="kazu-skeleton-shape"></span>
+      </div>
+    </div>
     <div class="player-loading-content">
-      <span class="player-loading-spinner" aria-hidden="true"></span>
       <slot></slot>
     </div>
     <span class="visually-hidden">動画を読み込んでいます</span>
@@ -45,15 +54,6 @@ defineProps({
   gap: 18px;
 }
 
-.player-loading-spinner {
-  width: 46px;
-  height: 46px;
-  border: 4px solid rgb(255 255 255 / 0.24);
-  border-top-color: #fff;
-  border-radius: 50%;
-  animation: player-loading-spin 800ms linear infinite;
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -67,21 +67,4 @@ defineProps({
   white-space: nowrap;
 }
 
-@keyframes player-loading-spin {
-  to { transform: rotate(360deg); }
-}
-
-@media (max-width: 600px) {
-  .player-loading-spinner {
-    width: 38px;
-    height: 38px;
-    border-width: 3px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .player-loading-spinner {
-    animation: none;
-  }
-}
 </style>

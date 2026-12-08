@@ -10,7 +10,7 @@
     <div class="popup">
       <button class="close-btn" @click="closePopup">×</button>
 
-      <div v-if="loading">読み込み中…</div>
+      <KazuSkeleton v-if="loading" variant="menu" :count="3" label="動画情報を読み込んでいます" />
 
       <div v-else-if="error" class="error">
         {{ error }}

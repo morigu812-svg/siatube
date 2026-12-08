@@ -104,6 +104,7 @@
           </div>
         </router-link>
       </div>
+      <KazuSkeleton v-if="loadingMore" :variant="displayType === 'watch' ? 'rows' : 'grid'" :count="2" label="動画をさらに読み込んでいます" />
       <div v-if="nextToken" class="playlist-more">
         <button type="button" class="load-more-btn" :disabled="loadingMore" @click="loadMore">
           {{ loadingMore ? "さらに読み込み中…" : "動画をさらに表示" }}
@@ -112,9 +113,7 @@
     </div>
   </section>
 
-  <section v-else>
-    <p style="color: var(--text-primary);">プレイリストを読み込み中...</p>
-  </section>
+  <KazuSkeleton v-else :variant="displayType === 'watch' ? 'rows' : 'grid'" :count="4" label="プレイリストを読み込んでいます" />
 </template>
 
 <script setup>
