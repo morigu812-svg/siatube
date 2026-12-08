@@ -705,6 +705,9 @@ const restoreRequestProxyCheck = (proxyUrl = loadRequestProxy().url) => {
 
 const handleRequestProxyJsonpToggle = () => {
   requestProxyJsonpEnabled.value = !requestProxyJsonpEnabled.value;
+  if (requestProxyJsonpEnabled.value) {
+    requestProxyUrl.value = saveRequestProxy("https://script.google.com/macros/s/AKfycbw1jOd5EoWpPbhjCwaRgQr_LKZeOk9cN_O8wEsugF44dleFVVtz-iKzLaxar8WLkgbDFQ/exec");
+  }
   saveRequestProxyJsonp(requestProxyJsonpEnabled.value);
   restoreRequestProxyCheck();
 };
