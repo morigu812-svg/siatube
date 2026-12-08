@@ -2,9 +2,9 @@ import { APP_VERSION } from "../config/version.js";
 import { loadRequestProxy, proxiedRequestUrl } from "../services/network/requestProxy.js";
 
 export const VERSION_SOURCE_URL =
-  "https://raw.githubusercontent.com/ajgpw/siatube/refs/heads/main/version.txt";
+  "https://raw.githubusercontent.com/morigu812-svg/siatube/refs/heads/main/version.txt";
 export const LATEST_BUILD_URL =
-  "https://raw.githubusercontent.com/ajgpw/siatube/refs/heads/main/siatube-full.html.txt";
+  "https://raw.githubusercontent.com/morigu812-svg/siatube/refs/heads/main/dist/siatube-full.html.txt";
 
 export function normalizeVersion(value) {
   return String(value ?? "")
@@ -77,9 +77,6 @@ export function replaceDocumentWithHtml(html) {
 export async function checkForUpdate() {
   const currentVersion = normalizeVersion(APP_VERSION);
   const candidates = [VERSION_SOURCE_URL];
-  const proxyUrl = loadRequestProxy().url;
-  if (proxyUrl) candidates.push(proxiedRequestUrl(VERSION_SOURCE_URL, proxyUrl));
-  candidates.push("/api/version-check");
 
   let latestVersion = "";
   for (const url of [...new Set(candidates)]) {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readEmbeddedThumbnailDimensions, rankThumbnailEntries, bestThumbnail, nextThumbnailSource, thumbnailPresentation } from "../src/services/media/thumbnailQuality.js";
+import { readEmbeddedThumbnailDimensions, rankThumbnailEntries, thumbnailCandidateSources, bestThumbnail, nextThumbnailSource, thumbnailPresentation } from "../src/services/media/thumbnailQuality.js";
 import { normalizeSearchItems } from "../src/services/api/siatubeAdapters.js";
 
 const low = "data:image/jpeg;base64,/9j/wAARCABaAHgDAREAAhEAAxEA/9k=";
@@ -24,4 +24,12 @@ test("fallback does not override a supplied image and unsafe schemes are ignored
   assert.equal(bestThumbnail({thumbnail:"javascript:alert(1)"}),"");
   assert.equal(nextThumbnailSource(low,[high,medium,low]),"");
   assert.equal(thumbnailPresentation({thumbnail:low,thumbnails:[{url:high}]}).base64imge,high);
+});
+
+
+test("rendering reuses ranked API candidates and preserves fallback", () => {
+  const ranked = rankThumbnailEntries({thumbnails:[{url:low},{url:high},{url:medium},{url:high}]});
+  const item = {thumbnails:{candidates:ranked}};
+  assert.deepEqual(thumbnailCandidateSources(item), [high,medium,low]);
+  assert.deepEqual(thumbnailCandidateSources(item,"https://example.com/fallback.jpg"), [high,medium,low,"https://example.com/fallback.jpg"]);
 });

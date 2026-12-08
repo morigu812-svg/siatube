@@ -94,7 +94,7 @@ import {
   formatViewCount,
   getPrimaryThumbnail
 } from "../../utils/formatters.js";
-import { rankThumbnailEntries, nextThumbnailSource } from "../../services/media/thumbnailQuality.js";
+import { thumbnailCandidateSources, nextThumbnailSource } from "../../services/media/thumbnailQuality.js";
 
 export default {
   props: {
@@ -120,7 +120,7 @@ export default {
       return { path: "/watch", query };
     },
     thumbnailCandidates(video) {
-      return rankThumbnailEntries(video, getPrimaryThumbnail(video.id)).map(entry => entry.url);
+      return thumbnailCandidateSources(video, getPrimaryThumbnail(video.id));
     },
     preferredThumbnail(video) {
       return this.thumbnailCandidates(video)[0] || "";

@@ -1,6 +1,9 @@
 // Normalize images already supplied by the API. No additional network requests.
 export function normalizeEmbeddedImage(src) {
   if (typeof src !== "string" || !src) return src;
+  // Browser Base64 decoders already accept ASCII whitespace. A matching
+  // JPEG header does not need to be copied or scanned again.
+  if (src.startsWith("data:image/jpeg;base64,/9j/")) return src;
   let data;
   if (/^data:image\/[^;,]+;base64,/i.test(src)) {
     data = src.slice(src.indexOf(",") + 1);

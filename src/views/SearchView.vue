@@ -75,7 +75,7 @@ export default {
       continuationToken: null,
       loadMoreError: null,
       searchSequence: 0,
-      searchController: null,
+      activeSearchKey: null,
     };
   },
   watch: {
@@ -88,8 +88,7 @@ export default {
           this.fetchSearchResults(newQuery);
         } else {
           this.searchSequence += 1;
-          this.searchController?.abort();
-          this.searchController = null;
+          this.activeSearchKey = null;
           this.videos = [];
           this.continuationToken = null;
           this.loading = false;
@@ -103,16 +102,17 @@ export default {
   },
   beforeUnmount() {
     this.searchSequence += 1;
-    this.searchController?.abort();
-    this.searchController = null;
+    this.activeSearchKey = null;
   },
   methods: {
     async fetchSearchResults(q, { append = false, token = null } = {}) {
       if (append && this.loadingMore) return;
+      const requestKey = JSON.stringify([q, token, append]);
+      if (this.activeSearchKey === requestKey) return;
       const sequence = ++this.searchSequence;
-      this.searchController?.abort();
-      const controller = new AbortController();
-      this.searchController = controller;
+      // A guard challenge can be shared by multiple requests. Do not abort it
+      // when changing the query; simply ignore results from superseded requests.
+      this.activeSearchKey = requestKey;
       if (!append) this.loadingMore = false;
       // 通常の検索呼び出しか再試行かでフラグ設定
       if (append) this.loadingMore = true;
@@ -126,8 +126,8 @@ export default {
       }
 
       try {
-        const data = await searchSiaTube({ query: token ? "" : q, token }, { signal: controller.signal });
-        if (controller.signal.aborted || sequence !== this.searchSequence) return;
+        const data = await searchSiaTube({ query: token ? "" : q, token });
+        if (sequence !== this.searchSequence) return;
 
         const incoming = normalizeSearchItems(data?.items);
         if (append) {
@@ -147,7 +147,7 @@ export default {
         }
         this.continuationToken = data?.continuationToken || null;
       } catch (e) {
-        if (controller.signal.aborted || e?.name === "AbortError") return;
+        if (sequence !== this.searchSequence) return;
         console.warn("fetchSearchResults error:", e);
         if (sequence === this.searchSequence) {
           if (append) {
@@ -159,7 +159,7 @@ export default {
         }
       } finally {
         if (sequence === this.searchSequence) {
-          this.searchController = null;
+          this.activeSearchKey = null;
           this.loading = false;
           this.loadingMore = false;
           this.retrying = false;
@@ -174,7 +174,7 @@ export default {
       });
     },
     retry() {
-      if (!this.lastQuery) return;
+      if (!this.lastQuery || this.activeSearchKey !== null) return;
       this.retrying = true;
       this.fetchSearchResults(this.lastQuery);
     },

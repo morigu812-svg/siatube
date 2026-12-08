@@ -94,6 +94,7 @@ function candidateDimensions(entry,url) {
 
 export function rankThumbnailEntries(item,fallback="") {
   const entries=new Map();
+  const measuredByUrl=new Map();
   const visit=(value,label="",depth=0)=>{
     if(!value||depth>4)return;
     if(Array.isArray(value)){for(const entry of value)visit(entry,label,depth+1);return;}
@@ -106,7 +107,11 @@ export function rankThumbnailEntries(item,fallback="") {
     const url=qualitySource(entry.url||entry.src);
     if(!url)return;
     const embedded=url.startsWith("data:image/");
-    const measured=candidateDimensions(entry,url);
+    let measured = null;
+    if (embedded) {
+      if (!measuredByUrl.has(url)) measuredByUrl.set(url, candidateDimensions(entry,url));
+      measured = measuredByUrl.get(url);
+    }
     const knownUrlWidth=embedded?0:(WIDTHS[url.match(/\/(maxresdefault|sddefault|hqdefault|mqdefault|default)\.(?:jpg|jpeg|webp)(?:[?#]|$)/i)?.[1]?.toLowerCase()]||0);
     const width=measured?.width||(Number(entry.width)>0?Number(entry.width):0)||knownUrlWidth||WIDTHS[label.toLowerCase()]||0;
     const height=measured?.height||(Number(entry.height)>0?Number(entry.height):0)||0;
@@ -133,4 +138,20 @@ export function nextThumbnailSource(current,candidates){
 export function thumbnailPresentation(item) {
   const thumbnailSources = rankThumbnailEntries(item).map(entry => entry.url);
   return { base64imge: thumbnailSources[0] || "", thumbnailSources };
+}
+
+// Search adapters have already ranked these candidates. Reuse their order without
+// decoding image headers again on every Vue render.
+export function thumbnailCandidateSources(item, fallback = "") {
+  const prepared = item?.thumbnails?.candidates;
+  if (!Array.isArray(prepared)) return rankThumbnailEntries(item, fallback).map(entry => entry.url);
+  const sources = [];
+  const seen = new Set();
+  for (const entry of prepared) {
+    const url = qualitySource(entry?.url);
+    if (url && !seen.has(url)) { seen.add(url); sources.push(url); }
+  }
+  const backup = qualitySource(fallback);
+  if (backup && !seen.has(backup)) sources.push(backup);
+  return sources;
 }

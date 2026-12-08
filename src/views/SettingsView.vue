@@ -45,6 +45,17 @@
           <small :id="requestProxyHelpId" class="proxy-url-help">
             API通信がプロキシ経由になります。<br>空欄の場合はプロキシされません。
           </small>
+          <button
+            v-if="!requestProxyUrl.trim()"
+            type="button"
+            class="proxy-creation-toggle"
+            @click="handleRequestProxyUrlCommit('https://script.google.com/macros/s/AKfycbwGwtBr4xx4pCODEB7E3vrKKErB5hc6enRo0duliif-kiaGTnymEV5wfJWN3cj1e0g82w/exec')"
+          >
+            指定プロキシを使用
+          </button>
+          <small v-if="!requestProxyUrl.trim()" class="proxy-url-help">
+            許可された環境で使用してください。設定後は保存されます。
+          </small>
           <div v-if="!requestProxyUrl.trim()" class="proxy-creation-help">
             <p>プロキシが設定されていません。</p>
             <button
