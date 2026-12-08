@@ -241,12 +241,17 @@ html.dark-mode .temporary-update-error {
 #app {
   padding-top: 52px;
   box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
   /* Clip at the viewport edge so the video glow reaches beneath navigation. */
   overflow-x: clip;
 }
 
 .app-content {
   margin-left: 250px;
+  min-height: calc(100vh - 52px);
+  min-height: calc(100dvh - 52px);
+  box-sizing: border-box;
   transition: margin-left 0.3s ease;
 }
 
@@ -389,7 +394,11 @@ html.dark-mode .proxy-connection-message strong {
 
 @media (max-width: 789px) {
   #app { padding-top: 64px; padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
-  .app-content { min-width: 0; }
+  .app-content {
+    min-width: 0;
+    min-height: calc(100vh - 140px - env(safe-area-inset-bottom, 0px));
+    min-height: calc(100dvh - 140px - env(safe-area-inset-bottom, 0px));
+  }
 }
 
 </style>
