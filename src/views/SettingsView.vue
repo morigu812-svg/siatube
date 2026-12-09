@@ -1,4 +1,5 @@
 <template>
+  <Transition name="kg-sheet">
   <div class="settings-wrapper" v-if="modalIsOpen">
     <div class="settings-modal-overlay" @click.self="closeSettings"></div>
     <div class="settings-modal" @click.stop>
@@ -281,6 +282,7 @@
     </div>
 
   </div>
+  </Transition>
 </template>
 
 <script setup>

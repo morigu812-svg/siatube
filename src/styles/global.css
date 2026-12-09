@@ -462,3 +462,53 @@ html body #app .history-container .video-info > p.video-description {
   -webkit-line-clamp:2;
   overflow:hidden;
 }
+
+/* Liquid Glass 3: a single continuously moving, interruptible spring lens. */
+html body #app .sidebar .sidebar-nav[data-kg-spring] .sidebar-item.active {background:transparent!important;}
+html body #app .sidebar .sidebar-nav[data-kg-spring]::before {
+  content:"";position:absolute;pointer-events:none;z-index:0;
+  left:0;top:1px;bottom:1px;width:20%;box-sizing:border-box;border-radius:999px;
+  border:1px solid rgba(245,253,255,.67);
+  background:linear-gradient(161deg,rgba(255,255,255,.38),rgba(208,235,255,.07) 46%,rgba(230,247,255,.23));
+  box-shadow:0 5px 14px rgba(0,16,45,.22),inset 0 1.5px 2px rgba(255,255,255,.75),inset 0 -1px 2px rgba(225,244,255,.35);
+  opacity:var(--kg-lens-opacity,0);
+  transform:translate3d(var(--kg-lens-offset,0%),0,0) scale(var(--kg-lens-scale-x,1),var(--kg-lens-scale-y,1));
+  transform-origin:50% 50%;transition:none!important;will-change:transform,opacity;
+}
+html body #app .sidebar .sidebar-nav[data-kg-spring] .sidebar-item {
+  -webkit-tap-highlight-color:transparent;transition:transform 440ms cubic-bezier(.16,1.55,.42,1),color 180ms ease!important;
+}
+html body #app .sidebar .sidebar-nav[data-kg-spring] .sidebar-icon {transition:transform 480ms cubic-bezier(.16,1.65,.38,1);}
+html body #app .sidebar .sidebar-nav[data-kg-spring] .sidebar-item[data-kg-pressed] {transform:scale(.95,.92);transition:transform 100ms ease-out!important;}
+html body #app .sidebar .sidebar-nav[data-kg-spring] .sidebar-item[data-kg-pressed] .sidebar-icon {transform:translateY(-2px) scale(1.16);transition:transform 125ms ease-out;}
+/* Settings sheet expands from the dock and settles; reverse on dismissal. */
+html body #app .settings-wrapper {position:fixed;inset:0;z-index:9998;pointer-events:none;}
+html body #app .settings-wrapper .settings-modal {pointer-events:auto;transform-origin:50% 100%;animation:none!important;}
+html body #app .settings-wrapper .settings-modal-overlay {animation:none!important;}
+html body #app .settings-wrapper.kg-sheet-enter-active {transition:opacity 520ms ease;}
+html body #app .settings-wrapper.kg-sheet-leave-active {transition:opacity 300ms ease;pointer-events:none;}
+html body #app .settings-wrapper.kg-sheet-leave-active :is(.settings-modal,.settings-modal-overlay) {pointer-events:none;}
+html body #app .settings-wrapper.kg-sheet-enter-from,
+html body #app .settings-wrapper.kg-sheet-leave-to {opacity:0;}
+html body #app .settings-wrapper.kg-sheet-enter-active .settings-modal {animation:kg-elastic-sheet-in 520ms both!important;}
+html body #app .settings-wrapper.kg-sheet-leave-active .settings-modal {animation:kg-elastic-sheet-out 300ms both!important;}
+@keyframes kg-elastic-sheet-in {
+  0% {transform:translate3d(0,34px,0) scale(.88,.76);animation-timing-function:cubic-bezier(.12,.76,.25,1);}
+  55% {transform:translate3d(0,-7px,0) scale(1.018,1.024);animation-timing-function:ease-in-out;}
+  77% {transform:translate3d(0,2px,0) scale(.996,.991);animation-timing-function:ease-out;}
+  100% {transform:translate3d(0,0,0) scale(1);}
+}
+@keyframes kg-elastic-sheet-out {
+  0% {transform:translate3d(0,0,0) scale(1);animation-timing-function:ease-in-out;}
+  30% {transform:translate3d(0,-3px,0) scale(1.006,1.012);animation-timing-function:cubic-bezier(.36,0,.7,.45);}
+  100% {transform:translate3d(0,38px,0) scale(.88,.77);}
+}
+@media(prefers-reduced-motion:reduce) {
+  html body #app .sidebar .sidebar-nav[data-kg-spring] .sidebar-item,
+  html body #app .sidebar .sidebar-nav[data-kg-spring] .sidebar-icon {transform:none!important;transition:none!important;}
+  html body #app .settings-wrapper:is(.kg-sheet-enter-active,.kg-sheet-leave-active) {transition:none!important;}
+  html body #app .settings-wrapper:is(.kg-sheet-enter-active,.kg-sheet-leave-active) .settings-modal {animation:none!important;}
+}
+@media(prefers-reduced-transparency:reduce) {
+  html body #app .sidebar .sidebar-nav[data-kg-spring]::before {background:#416e9d;border-color:#85aaca;box-shadow:none;}
+}

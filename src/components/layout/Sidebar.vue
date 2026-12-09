@@ -1,6 +1,6 @@
 <template>
   <aside class="sidebar" :class="{ 'watch-sidebar': isWatchPage, 'compact-mode': !isOpen && !isHidden, 'hidden-mode': isHidden, 'is-open': isHidden && isOpen }">
-    <nav class="sidebar-nav" aria-label="メインメニュー">
+    <nav ref="dockNav" class="sidebar-nav" aria-label="メインメニュー">
       <router-link to="/" class="sidebar-item" :class="{ active: isActive('/') }">
         <span class="sidebar-icon">
           <span class="yt-icon-shape style-scope yt-icon ytSpecIconShapeHost"><div style="width: 100%; height: 100%; display: block; fill: currentcolor;"><svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true" style="pointer-events: none; display: inherit; width: 100%; height: 100%;"><path d="m11.485 2.143-8 4.8-2 1.2a1 1 0 001.03 1.714L3 9.567V20a2 2 0 002 2h6v-7h2v7h6a2 2 0 002-2V9.567l.485.29a1 1 0 001.03-1.714l-2-1.2-8-4.8a1 1 0 00-1.03 0ZM5 8.366l7-4.2 7 4.2V20h-4v-5.5a1.5 1.5 0 00-1.5-1.5h-3A1.5 1.5 0 009 14.5V20H5V8.366Z"></path></svg></div></span>
@@ -46,6 +46,7 @@
 
 <script>
 import { useRoute } from 'vue-router';
+import { mountGlassDockMotion } from '@/composables/glassDockMotion.js';
 import { ref, computed, onMounted, watch, inject, onUnmounted, nextTick } from 'vue';
 
 export default {
@@ -62,6 +63,8 @@ export default {
     }
   },
   setup(props) {
+    const dockNav = ref(null);
+    let disposeGlassDock = () => {};
     const isOpen = ref(props.open);
     const viewportWidth = ref(window.innerWidth);
     const settingsModal = inject('settingsModal', {});
@@ -168,6 +171,7 @@ export default {
 
       // ウィンドウリサイズリスナー
       window.addEventListener('resize', handleResize);
+      disposeGlassDock = mountGlassDockMotion(dockNav.value);
     });
 
     // propsの変更を監視
@@ -181,6 +185,7 @@ export default {
     });
 
     onUnmounted(() => {
+      disposeGlassDock();
       window.removeEventListener('resize', handleResize);
       // クリーンアップ: body のクラスを削除
       const body = document.body;
@@ -189,6 +194,7 @@ export default {
     });
 
     return {
+      dockNav,
       isOpen,
       isHidden,
       viewportWidth,
