@@ -513,20 +513,47 @@ async function getThumbnailJson(path, options = {}, videoId = "") {
   const { signal } = options;
   if (signal?.aborted) throw abortError(signal);
 
-  // Restore the embedded image response used before the URL-only regression.
-  // Keep a single request on the existing authenticated endpoint; do not
-  // retry the search or change routes if the request fails.
+  // The interactive search can display the lightweight result before loading
+  // embedded thumbnails. All requests retain the existing API/authentication.
   if (preferEmbeddedThumbnails && path === "/api/search") {
     const configured = Number(options.timeout);
-    const payload = await getJson(path, {
+    const request = (img) => getJson(path, {
       ...options,
       timeout: configured > 0 ? Math.min(configured, 30000) : 30000,
       respectDisabledTimeouts: false,
       retries: 0,
-      query: { ...options.query, img: "txt" },
+      query: { ...options.query, img },
     });
+    if (typeof options.onPreview !== "function") {
+      const payload = await request("txt");
+      if (signal?.aborted) throw abortError(signal);
+      return normalizeThumbnailPayload(payload, { mode: "txt", videoId });
+    }
+    const raw = await request("youtube");
     if (signal?.aborted) throw abortError(signal);
-    return normalizeThumbnailPayload(payload, { mode: "txt", videoId });
+    const preview = normalizeThumbnailPayload(raw, { mode: "youtube", videoId });
+    const current = () => !signal?.aborted &&
+      (typeof options.isCurrent !== "function" || options.isCurrent());
+    if (!current() || !Array.isArray(raw?.items) || !raw.items.length) return preview;
+    options.onPreview(preview);
+    try {
+      if (!current()) return preview;
+      const mode = await selectThumbnailMode({ signal });
+      if (!current()) return preview;
+      if (mode === "youtube") return preview;
+      if (mode === "url" && await isThumbnailProxyAvailable({ signal })) {
+        return current() ? normalizeThumbnailPayload(raw, { mode: "url", videoId }) : preview;
+      }
+      if (!current()) return preview;
+      const embedded = await request("txt");
+      if (signal?.aborted) throw abortError(signal);
+      if (!current() || !Array.isArray(embedded?.items) || !embedded.items.length) return preview;
+      return normalizeThumbnailPayload(embedded, { mode: "txt", videoId });
+    } catch (error) {
+      if (signal?.aborted) throw abortError(signal);
+      // Thumbnail delivery failure must not discard an already usable result.
+      return preview;
+    }
   }
 
   let mode;
@@ -575,6 +602,8 @@ export function search(input, options = {}) {
 
   return getThumbnailJson("/api/search", {
     ...mergedOptions,
+    onPreview: options.onPreview,
+    isCurrent: options.isCurrent,
     query: {
       q: q || undefined,
       token: token || undefined,

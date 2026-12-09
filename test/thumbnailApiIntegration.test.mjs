@@ -291,3 +291,74 @@ test("existing non-search embedded image mode remains unchanged", async (t) => {
   assert.equal(payload.thumbnail, DATA_IMAGE);
   assert.equal(images.length,0);
 });
+
+
+test("interactive search displays lightweight results before probing or fetching embedded images", async (t) => {
+  const images = installGlobals(t);
+  setEmbeddedThumbnailPreference(true);
+  t.after(() => setEmbeddedThumbnailPreference(false));
+  const requests = [];
+  const previews = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(input);
+    const mode = url.searchParams.get("img");
+    requests.push(mode);
+    if (mode === "txt") {
+      assert.equal(previews.length, 1);
+      assert.equal(previews[0].items[0].thumbnail, YOUTUBE_IMAGE);
+    }
+    return jsonResponse({ items: [{ videoId: VIDEO_ID, thumbnail: mode === "txt" ? DATA_IMAGE : YOUTUBE_IMAGE }], continuationToken: "next" });
+  };
+  const result = await search("猫", {
+    onPreview: (data) => { assert.equal(images.length, 0); previews.push(data); },
+  });
+  assert.deepEqual(requests, ["youtube", "txt"]);
+  assert.equal(result.items[0].thumbnail, DATA_IMAGE);
+  assert.equal(result.continuationToken, "next");
+});
+
+test("interactive search avoids a second API request when direct images work", async (t) => {
+  installGlobals(t, { youtube: true });
+  setEmbeddedThumbnailPreference(true);
+  t.after(() => setEmbeddedThumbnailPreference(false));
+  const requests = [];
+  globalThis.fetch = async input => {
+    requests.push(new URL(input).searchParams.get("img"));
+    return jsonResponse({ items: [{ videoId: VIDEO_ID, thumbnail: YOUTUBE_IMAGE }] });
+  };
+  const previews = [];
+  const result = await search("猫", { onPreview: data => previews.push(data) });
+  assert.deepEqual(requests, ["youtube"]);
+  assert.equal(previews.length, 1);
+  assert.equal(result.items[0].thumbnail, YOUTUBE_IMAGE);
+});
+
+test("interactive search keeps its initial results when image hydration fails", async (t) => {
+  installGlobals(t);
+  setEmbeddedThumbnailPreference(true);
+  t.after(() => setEmbeddedThumbnailPreference(false));
+  const requests = [];
+  globalThis.fetch = async input => {
+    const mode = new URL(input).searchParams.get("img");
+    requests.push(mode);
+    if (mode === "txt") return jsonResponse({code: "UNAVAILABLE"}, 503);
+    return jsonResponse({items: [{videoId: VIDEO_ID, title: "猫", thumbnail: YOUTUBE_IMAGE}]});
+  };
+  const result = await search("猫", {onPreview: () => {}});
+  assert.deepEqual(requests, ["youtube", "txt"]);
+  assert.equal(result.items[0].title, "猫");
+});
+
+test("superseded interactive searches do not start thumbnail hydration", async (t) => {
+  installGlobals(t);
+  setEmbeddedThumbnailPreference(true);
+  t.after(() => setEmbeddedThumbnailPreference(false));
+  const requests = [];
+  globalThis.fetch = async input => {
+    requests.push(new URL(input).searchParams.get("img"));
+    return jsonResponse({items: [{videoId: VIDEO_ID, thumbnail: YOUTUBE_IMAGE}]});
+  };
+  let current = true;
+  await search("猫", { onPreview: () => { current = false; }, isCurrent: () => current });
+  assert.deepEqual(requests, ["youtube"]);
+});
