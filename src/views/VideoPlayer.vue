@@ -688,7 +688,7 @@ export default {
         if (item.type === "playlist") {
           return {
             type: item.type,
-            base64imge: item.thumbnail || item.thumbnails?.[0]?.url || "",
+            base64imge: item.thumbnail || item.thumbnailUrl || item.thumbnails?.[0]?.url || item.thumbnails?.medium?.url || item.thumbnails?.standard?.url || "",
             badge: "",
             title: item.title || "",
             metadataRow1: "再生リスト",
@@ -702,7 +702,7 @@ export default {
         } else {
           return {
             type: item.type,
-            base64imge: item.thumbnail || item.thumbnails?.[0]?.url || "",
+            base64imge: item.thumbnail || item.thumbnailUrl || item.thumbnails?.[0]?.url || item.thumbnails?.medium?.url || item.thumbnails?.standard?.url || "",
             badge: item.badge || "",
             title: item.title || "",
             metadataRow1: item.channelName || "",

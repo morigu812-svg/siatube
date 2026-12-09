@@ -51,8 +51,12 @@ function kazuEmbeddedRaster(value) {
   return mime ? { mime, source: "data:" + mime + ";base64," + data } : null;
 }
 
+export function normalizeKazuEmbeddedRaster(value) {
+  return kazuEmbeddedRaster(value)?.source || "";
+}
+
 export function normalizeKazuImageSource(value) {
-  return kazuEmbeddedRaster(value)?.source ?? value;
+  return normalizeKazuEmbeddedRaster(value) || value;
 }
 
 // Convert a successfully decoded embedded image, not an HTTP resource. A second

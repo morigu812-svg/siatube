@@ -1,4 +1,5 @@
 import { loadGuardSession } from "../guard/guard-session.js";
+import { normalizeKazuEmbeddedRaster } from "../media/thumbnailDisplay.js";
 
 const YOUTUBE_ORIGIN = "https://img.youtube.com";
 const PROXY_ORIGIN = "https://siatube-web.online";
@@ -137,11 +138,26 @@ function videoThumbnail(id, mode) {
   return "";
 }
 
+// Inspect only image data already supplied by the API; no network requests.
+function embeddedThumbnailSource(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "";
+  for (const candidate of [value.base64, value.data, value.url]) {
+    const normalized = normalizeKazuEmbeddedRaster(candidate);
+    if (normalized) return normalized;
+  }
+  return "";
+}
+
 /** Turn API thumbnail IDs/base64/URLs into browser image sources. */
 export function resolveThumbnailSource(value, mode = currentMode) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return embeddedThumbnailSource(value) || (typeof value.url === "string" ? resolveThumbnailSource(value.url, mode) : "");
+  }
   if (typeof value !== "string" || !value.trim()) return "";
   const source = value.trim();
   if (VIDEO_ID.test(source)) return videoThumbnail(source, mode);
+  const embedded = normalizeKazuEmbeddedRaster(source);
+  if (embedded) return embedded;
   if (/^data:image\//i.test(source)) return source;
   try {
     const url = new URL(source);
@@ -187,6 +203,8 @@ function normalizeThumbnailCollection(value, mode) {
       : normalizeThumbnailCollection(item, mode));
   }
   if (!value || typeof value !== "object") return value;
+  const embedded = embeddedThumbnailSource(value);
+  if (embedded) return { ...value, url: embedded };
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [
     key,
     key === "url" ? resolveThumbnailSource(item, mode)
@@ -203,7 +221,7 @@ export function normalizeThumbnailPayload(payload, { mode } = {}) {
     if (!value || typeof value !== "object") return value;
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [
       key,
-      (key === "thumbnail" || key === "thumbnailUrl") && typeof item === "string"
+      (key === "thumbnail" || key === "thumbnailUrl") && (typeof item === "string" || (item && typeof item === "object" && !Array.isArray(item)))
         ? resolveThumbnailSource(item, selectedMode)
         : key === "thumbnails" ? normalizeThumbnailCollection(item, selectedMode) : visit(item),
     ]));

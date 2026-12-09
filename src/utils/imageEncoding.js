@@ -1,3 +1,5 @@
+import { normalizeKazuImageSource } from "../services/media/thumbnailDisplay.js";
+
 /**
  * Decode a base64 thumbnail or data URL for storage in IndexedDB.
  * Missing or unreadable thumbnails retain the existing null fallback.
@@ -11,9 +13,10 @@ export function base64ToArrayBuffer(base64String) {
       /^[A-Za-z0-9_-]{11}$/.test(base64String)) return null;
 
   try {
-    const base64 = base64String.includes(',')
-      ? base64String.split(',')[1]
-      : base64String;
+    const source = normalizeKazuImageSource(base64String);
+    const base64 = source.includes(',')
+      ? source.split(',')[1]
+      : source;
     const binary = atob(base64);
     const bytes = new Uint8Array(binary.length);
     for (let index = 0; index < binary.length; index += 1) {
@@ -55,7 +58,7 @@ export function arrayBufferToDataUrl(arrayBuffer, mimeType = 'image/jpeg') {
     for (let index = 0; index < bytes.length; index += 1) {
       binary += String.fromCharCode(bytes[index]);
     }
-    return `data:${mimeType};base64,${btoa(binary)}`;
+    return normalizeKazuImageSource(`data:${mimeType};base64,${btoa(binary)}`);
   } catch {
     return null;
   }

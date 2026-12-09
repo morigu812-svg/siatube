@@ -20,7 +20,14 @@ function localeMatches(code, locale) {
 }
 
 function thumbnailSet(thumbnails, fallback = "") {
-  const list = asArray(thumbnails).filter((item) => item && item.url);
+  const entries = Array.isArray(thumbnails) ? thumbnails
+    : typeof thumbnails === "string" || thumbnails?.url || thumbnails?.base64 || thumbnails?.data
+      ? [thumbnails]
+      : thumbnails && typeof thumbnails === "object" ? Object.values(thumbnails) : [];
+  const list = entries.map((item) => {
+    const url = resolveThumbnailSource(item);
+    return url ? { ...(item && typeof item === "object" ? item : {}), url } : null;
+  }).filter(Boolean);
   const sorted = list.slice().sort((a, b) => (Number(a.width) || 0) - (Number(b.width) || 0));
   const medium = sorted.find((item) => (Number(item.width) || 0) >= 320) || sorted.at(-1);
   const standard = sorted.at(-1) || medium;
@@ -68,7 +75,7 @@ export function normalizeSearchItem(item) {
     title: item.title || "",
     thumbnails: thumbnailSet(
       item.thumbnails,
-      videoId ? resolveThumbnailSource(videoId) : ""
+      resolveThumbnailSource(item.thumbnail) || resolveThumbnailSource(item.thumbnailUrl) || (videoId ? resolveThumbnailSource(videoId) : "")
     ),
     duration: item.duration || "",
     badges: asArray(item.badges),
