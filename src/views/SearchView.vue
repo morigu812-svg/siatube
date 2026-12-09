@@ -1,5 +1,10 @@
 <template>
   <div>
+    <p v-if="loading || retrying || loadingMore" role="status" aria-live="off" style="color:var(--text-secondary);font-size:12px;margin:8px;">
+      通信中 {{ searchElapsed }}秒 / 30秒
+      <button type="button" class="retry-btn" @click="cancelSearch()">中止</button>
+    </p>
+    <p style="color:var(--text-secondary);font-size:11px;text-align:right;margin:8px;">KazuTube v{{ appVersion }}</p>
     <!-- 通常読み込み中 -->
     <KazuSkeleton v-if="loading || retrying" variant="grid" :count="6" label="検索結果を読み込んでいます" heading />
 
@@ -44,6 +49,7 @@
 </template>
 
 <script>
+import { APP_VERSION } from "@/config/version.js";
 import VideoList from "@/components/video/VideoList.vue";
 import { search as searchSiaTube } from "@/services/api/siatubeApi.js";
 import { normalizeSearchItems } from "@/services/api/siatubeAdapters.js";
@@ -82,6 +88,11 @@ export default {
       searchSequence: 0,
       activeSearchKey: null,
       searchTiming: null,
+      appVersion: APP_VERSION,
+      searchElapsed: 0,
+      searchController: null,
+      searchDeadline: null,
+      searchTicker: null,
     };
   },
   watch: {
@@ -93,8 +104,7 @@ export default {
           this.lastQuery = newQuery;
           this.fetchSearchResults(newQuery);
         } else {
-          this.searchSequence += 1;
-          this.activeSearchKey = null;
+          this.resetSearchActivity();
           this.searchTiming = null;
           this.videos = [];
           this.continuationToken = null;
@@ -108,22 +118,55 @@ export default {
     },
   },
   beforeUnmount() {
-    this.searchSequence += 1;
-    this.activeSearchKey = null;
+    this.resetSearchActivity();
   },
   methods: {
+    resetSearchActivity() {
+      this.searchSequence += 1;
+      clearTimeout(this.searchDeadline);
+      clearInterval(this.searchTicker);
+      this.searchDeadline = null;
+      this.searchTicker = null;
+      const controller = this.searchController;
+      this.searchController = null;
+      this.activeSearchKey = null;
+      this.loading = false;
+      this.loadingMore = false;
+      this.retrying = false;
+      controller?.abort();
+    },
+    cancelSearch(message = "検索を中止しました。") {
+      const append = this.loadingMore;
+      this.resetSearchActivity();
+      if (append) this.loadMoreError = message;
+      else this.error = message;
+    },
     async fetchSearchResults(q, { append = false, token = null } = {}) {
       if (append && this.loadingMore) return;
       const requestKey = JSON.stringify([q, token, append]);
       if (this.activeSearchKey === requestKey) return;
-      const sequence = ++this.searchSequence;
-      // A guard challenge can be shared by multiple requests. Do not abort it
-      // when changing the query; simply ignore results from superseded requests.
+      const wasRetrying = this.retrying;
+      this.resetSearchActivity();
+      const sequence = this.searchSequence;
+      const controller = new AbortController();
+      this.searchController = controller;
       this.activeSearchKey = requestKey;
-      if (!append) this.loadingMore = false;
-      // 通常の検索呼び出しか再試行かでフラグ設定
-      if (append) this.loadingMore = true;
-      else if (!this.retrying) this.loading = true;
+      this.loadingMore = append;
+      this.loading = !append;
+      this.retrying = wasRetrying && !append;
+      this.searchElapsed = 0;
+      const startedAt = Date.now();
+      this.searchTicker = setInterval(() => {
+        if (sequence === this.searchSequence) {
+          this.searchElapsed = Math.floor((Date.now() - startedAt) / 1000);
+        }
+      }, 1000);
+      // Independent view deadline, including an API promise that never settles.
+      this.searchDeadline = setTimeout(() => {
+        if (sequence === this.searchSequence) {
+          this.cancelSearch("30秒以内に応答がありませんでした。通信状況を確認して再試行してください。");
+        }
+      }, 30000);
       if (append) this.loadMoreError = null;
       else this.error = null;
       if (!append) {
@@ -135,7 +178,7 @@ export default {
 
       try {
         const started = performance.now();
-        const data = await searchSiaTube({ query: token ? "" : q, token }, { timeout: 30000, retries: 0 });
+        const data = await searchSiaTube({ query: token ? "" : q, token }, { timeout: 30000, retries: 0, signal: controller.signal });
         if (sequence !== this.searchSequence) return;
 
         const received = performance.now();
@@ -173,10 +216,7 @@ export default {
         }
       } finally {
         if (sequence === this.searchSequence) {
-          this.activeSearchKey = null;
-          this.loading = false;
-          this.loadingMore = false;
-          this.retrying = false;
+          this.resetSearchActivity();
         }
       }
     },

@@ -1,5 +1,4 @@
 import { APP_VERSION } from "../config/version.js";
-import { loadRequestProxy, proxiedRequestUrl } from "../services/network/requestProxy.js";
 
 export const VERSION_SOURCE_URL =
   "https://raw.githubusercontent.com/morigu812-svg/siatube/refs/heads/main/version.txt";
@@ -33,14 +32,34 @@ export function compareVersions(left, right) {
   return 0;
 }
 
-async function fetchVersion(url) {
-  const response = await fetch(url, {
-    cache: "no-store",
-    redirect: "follow",
-    headers: { Accept: "text/plain" },
+async function fetchReleaseText(url, accept, timeoutMs) {
+  const controller = new AbortController();
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error("Release request timed out"));
+    }, timeoutMs);
   });
-  if (!response.ok) throw new Error(`Version request failed: ${response.status}`);
-  const version = normalizeVersion(await response.text());
+  try {
+    return await Promise.race([
+      (async () => {
+        const response = await fetch(url, {
+          cache: "no-store", redirect: "follow",
+          headers: { Accept: accept }, signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Release request failed: " + response.status);
+        return await response.text();
+      })(),
+      deadline,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchVersion(url) {
+  const version = normalizeVersion(await fetchReleaseText(url, "text/plain", 10000));
   if (!version || !/^\d+(?:\.\d+)*(?:[-.][0-9A-Za-z]+)*$/.test(version)) {
     throw new Error("Invalid version response");
   }
@@ -48,20 +67,8 @@ async function fetchVersion(url) {
 }
 
 export async function fetchLatestBuildHtml() {
-  const proxyUrl = loadRequestProxy().url;
-  const requestUrl = proxyUrl
-    ? proxiedRequestUrl(LATEST_BUILD_URL, proxyUrl)
-    : LATEST_BUILD_URL;
-  const response = await fetch(requestUrl, {
-    cache: "no-store",
-    redirect: "follow",
-    headers: { Accept: "text/html,text/plain" },
-  });
-  if (!response.ok) {
-    throw new Error(`Latest build request failed: ${response.status}`);
-  }
-
-  const html = await response.text();
+  // Releases are public static files, not SiaTube API requests.
+  const html = await fetchReleaseText(LATEST_BUILD_URL, "text/html,text/plain", 15000);
   if (!/<(?:!doctype\s+html|html)(?:\s|>)/i.test(html)) {
     throw new Error("Invalid latest build response");
   }
@@ -84,7 +91,7 @@ export async function checkForUpdate() {
       latestVersion = await fetchVersion(url);
       break;
     } catch {
-      // Try the proxy.
+      // Leave the installed version usable if the official source is unavailable.
     }
   }
 
