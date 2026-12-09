@@ -140,9 +140,13 @@ export default {
       return this.normalizeKazuImageSource(source);
     },
     onOrderedThumbnailLoad(event, index) {
-      if (this.sequentialThumbnails && index !== this.thumbnailCursor) return;
-      if (this.onKazuThumbnailLoad(event)) return;
+      if (this.sequentialThumbnails &&
+          (this.thumbnailFailed.includes(index) ||
+           (index !== this.thumbnailCursor && index >= this.thumbnailFinished))) return;
+      // A decoded image is already displayable. Do not depend on a second
+      // load event from assigning the converted JPEG, especially in Safari.
       this.finishThumbnail(index, true);
+      this.onKazuThumbnailLoad(event);
     },
     canLoadThumbnail(index) {
       return !this.sequentialThumbnails ||
@@ -173,8 +177,9 @@ export default {
         this.finishThumbnail(index, false);
         return;
       }
-      // A missing load/error event must never block all following results.
-      this.thumbnailTimer = setTimeout(() => this.finishThumbnail(index, false), 8000);
+      // Advance after a stalled load, but keep the image mounted so a
+      // late successful response can still appear instead of being discarded.
+      this.thumbnailTimer = setTimeout(() => this.finishThumbnail(index, true), 8000);
     },
     finishThumbnail(index, success) {
       if (!this.sequentialThumbnails || index !== this.thumbnailCursor) return;
@@ -186,14 +191,16 @@ export default {
       this.scheduleNextThumbnail();
     },
     onOrderedThumbnailError(event, video, index) {
-      if (this.sequentialThumbnails && index !== this.thumbnailCursor) return;
+      // A conversion may fail after the queue advanced; restore the valid original first.
       if (this.restoreKazuThumbnail(event)) return;
+      if (this.sequentialThumbnails &&
+          (this.thumbnailFailed.includes(index) ||
+           (index !== this.thumbnailCursor && index >= this.thumbnailFinished))) return;
       if (!this.sequentialThumbnails) {
         if (video.type === "channel") this.onChannelIconError(event);
         else this.onImageError(event, video.id);
         return;
       }
-      if (index !== this.thumbnailCursor) return;
       const image = event.target;
       if (video.type !== "channel" && !image.dataset.error) {
         const fallback = this.getPrimaryThumbnail(video.id);
@@ -203,7 +210,11 @@ export default {
           return;
         }
       }
-      this.finishThumbnail(index, false);
+      if (index < this.thumbnailFinished) {
+        this.thumbnailFailed.push(index);
+      } else {
+        this.finishThumbnail(index, false);
+      }
     },
     normalizeKazuImageSource,
     onKazuThumbnailLoad,
