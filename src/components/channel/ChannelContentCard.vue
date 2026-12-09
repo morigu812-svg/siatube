@@ -104,11 +104,12 @@
         <div class="thumbnail-frame">
           <img
             v-if="primaryImage && !imageFailed"
-            :src="primaryImage"
+            :src="normalizeKazuImageSource(primaryImage)"
+            @load="onKazuThumbnailLoad"
             :alt="item.title || 'コンテンツのサムネイル'"
             class="thumbnail"
             loading="lazy"
-            @error="handleThumbnailError"
+            @error="restoreKazuThumbnail($event) || handleThumbnailError($event)"
           />
           <div v-else class="thumbnail-placeholder" aria-hidden="true">
             <span>{{ isPlaylist ? "▤" : isShort ? "▶" : "▷" }}</span>
@@ -167,6 +168,7 @@
 </template>
 
 <script setup>
+import { normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbnail } from "@/services/media/thumbnailDisplay.js";
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import { resolveThumbnailSource } from "@/services/network/thumbnailSource.js";

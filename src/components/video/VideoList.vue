@@ -15,7 +15,7 @@
                 :src="thumbnailSource(video)"
                 :alt="video.title"
                 :class="{ 'kazu-ordered-thumbnail-pending': thumbnailPending(index) }"
-                @load="finishThumbnail(index, true)"
+                @load="onOrderedThumbnailLoad($event, index)"
                 @error="onOrderedThumbnailError($event, video, index)"
               />
 
@@ -37,7 +37,8 @@
             >
               <div class="channel-info">
                 <img 
-                  :src="video.channelIcon"
+                  :src="normalizeKazuImageSource(video.channelIcon)"
+                  @load="onKazuThumbnailLoad"
                   :alt="video.channel + 'のアイコン'"
                   class="channel-icon"
                   @error="onChannelIconError"
@@ -63,7 +64,7 @@
                 :alt="video.channel || video.name + 'のアイコン'"
                 class="channel-icon-large"
                 :class="{ 'kazu-ordered-thumbnail-pending': thumbnailPending(index) }"
-                @load="finishThumbnail(index, true)"
+                @load="onOrderedThumbnailLoad($event, index)"
                 @error="onOrderedThumbnailError($event, video, index)"
               />
               <span v-else class="kazu-ordered-channel-placeholder" aria-hidden="true"></span>
@@ -89,6 +90,7 @@
 </template>
 
 <script>
+import { normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbnail } from "@/services/media/thumbnailDisplay.js";
 import {
   formatDuration,
   formatPublishedAt,
@@ -133,8 +135,14 @@ export default {
   },
   methods: {
     thumbnailSource(video) {
-      return video.type === "channel" ? (video.channelIcon || video.icon || "")
+      const source = video.type === "channel" ? (video.channelIcon || video.icon || "")
         : (video.thumbnails?.medium?.url || video.thumbnails?.standard?.url || this.getPrimaryThumbnail(video.id));
+      return this.normalizeKazuImageSource(source);
+    },
+    onOrderedThumbnailLoad(event, index) {
+      if (this.sequentialThumbnails && index !== this.thumbnailCursor) return;
+      if (this.onKazuThumbnailLoad(event)) return;
+      this.finishThumbnail(index, true);
     },
     canLoadThumbnail(index) {
       return !this.sequentialThumbnails ||
@@ -178,6 +186,8 @@ export default {
       this.scheduleNextThumbnail();
     },
     onOrderedThumbnailError(event, video, index) {
+      if (this.sequentialThumbnails && index !== this.thumbnailCursor) return;
+      if (this.restoreKazuThumbnail(event)) return;
       if (!this.sequentialThumbnails) {
         if (video.type === "channel") this.onChannelIconError(event);
         else this.onImageError(event, video.id);
@@ -195,6 +205,9 @@ export default {
       }
       this.finishThumbnail(index, false);
     },
+    normalizeKazuImageSource,
+    onKazuThumbnailLoad,
+    restoreKazuThumbnail,
     formatDuration,
     formatPublishedAt,
     formatViewCount,
@@ -213,6 +226,7 @@ export default {
       }
     },
     onChannelIconError(event) {
+      if (this.restoreKazuThumbnail(event)) return;
       event.target.style.display = "none";
     },
   },

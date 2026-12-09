@@ -41,11 +41,12 @@
           <div v-if="displayType === 'watch'" class="watch-layout">
             <div class="thumbnail-wrapper small-thumb">
               <img
-                :src="item.thumbnail || getPrimaryThumbnail(item.videoId)"
+                :src="normalizeKazuImageSource(item.thumbnail || getPrimaryThumbnail(item.videoId))"
+                @load="onKazuThumbnailLoad"
                 loading="lazy"
                 decoding="async"
                 class="thumbnail"
-                @error="onImageError($event, item.videoId)"
+                @error="restoreKazuThumbnail($event) || onImageError($event, item.videoId)"
               />
               <span class="duration" v-if="item.duration">
                 {{ item.duration }}
@@ -75,11 +76,12 @@
           <div v-else>
             <div class="thumbnail-wrapper">
               <img
-                :src="item.thumbnail || getPrimaryThumbnail(item.videoId)"
+                :src="normalizeKazuImageSource(item.thumbnail || getPrimaryThumbnail(item.videoId))"
+                @load="onKazuThumbnailLoad"
                 loading="lazy"
                 decoding="async"
                 class="thumbnail"
-                @error="onImageError($event, item.videoId)"
+                @error="restoreKazuThumbnail($event) || onImageError($event, item.videoId)"
               />
               <span class="duration" v-if="item.duration">
                 {{ item.duration }}
@@ -117,6 +119,7 @@
 </template>
 
 <script setup>
+import { normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbnail } from "@/services/media/thumbnailDisplay.js";
 import { ref, nextTick, computed, watch } from "vue";
 import { useRoute } from "vue-router";
 import { playlist as fetchPlaylist } from "@/services/api/siatubeApi.js";

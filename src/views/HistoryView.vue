@@ -26,10 +26,11 @@
       >
         <div class="thumbnail-wrapper">
           <img
-            :src="video.thumbnail || 'https://via.placeholder.com/320x180?text=No+Image'"
+            :src="normalizeKazuImageSource(video.thumbnail || 'https://via.placeholder.com/320x180?text=No+Image')"
+            @load="onKazuThumbnailLoad"
             :alt="video.title"
             class="thumbnail"
-            @error="onImageError"
+            @error="restoreKazuThumbnail($event) || onImageError($event)"
           />
         </div>
 
@@ -56,6 +57,7 @@
 </template>
 
 <script setup>
+import { normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbnail } from "@/services/media/thumbnailDisplay.js";
 import { ref, onMounted, computed, inject } from 'vue';
 import { useRouter } from 'vue-router';
 import { getHistoryVideos, removeVideoFromHistory, clearHistory } from "@/services/storage/historyManager.js";
