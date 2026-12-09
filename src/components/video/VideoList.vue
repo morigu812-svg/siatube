@@ -2,7 +2,7 @@
   <section>
     <h2 style="margin-inline-start: 7px; color: var(--text-primary);">{{ title }}</h2>
     <ul class="video-list">
-      <li v-for="(video, index) in videos" :key="`${video.type}:${video.id}:${video.playlistId || ''}`" class="video-item">
+      <li v-for="video in videos" :key="`${video.type}:${video.id}:${video.playlistId || ''}`" class="video-item">
         <!-- 動画 -->
         <template v-if="video.type !== 'channel'">
           <router-link :to="videoRoute(video)" class="thumbnail-link">
@@ -11,11 +11,9 @@
               :data-duration="formatDuration(video.duration)"
             >
               <img
-                :src="preferredThumbnail(video)"
-                :loading="index < 6 ? 'eager' : 'lazy'"
-                decoding="async"
+                :src="video.thumbnails?.medium?.url || video.thumbnails?.standard?.url || getPrimaryThumbnail(video.id)"
                 :alt="video.title"
-                @error="onImageError($event, video)"
+                @error="onImageError($event, video.id)"
               />
 
             </div>
@@ -37,8 +35,6 @@
               <div class="channel-info">
                 <img 
                   :src="video.channelIcon"
-                  loading="lazy"
-                  decoding="async"
                   :alt="video.channel + 'のアイコン'"
                   class="channel-icon"
                   @error="onChannelIconError"
@@ -60,8 +56,6 @@
             <div class="channel-thumbnail-wrapper">
               <img
                 :src="video.channelIcon || video.icon"
-                :loading="index < 6 ? 'eager' : 'lazy'"
-                decoding="async"
                 :alt="video.channel || video.name + 'のアイコン'"
                 class="channel-icon-large"
                 @error="onChannelIconError"
@@ -94,7 +88,6 @@ import {
   formatViewCount,
   getPrimaryThumbnail
 } from "../../utils/formatters.js";
-import { thumbnailCandidateSources, nextThumbnailSource } from "../../services/media/thumbnailQuality.js";
 
 export default {
   props: {
@@ -119,16 +112,11 @@ export default {
       }
       return { path: "/watch", query };
     },
-    thumbnailCandidates(video) {
-      return thumbnailCandidateSources(video, getPrimaryThumbnail(video.id));
-    },
-    preferredThumbnail(video) {
-      return this.thumbnailCandidates(video)[0] || "";
-    },
-    onImageError(event, video) {
-      const img = event.target;
-      const next = nextThumbnailSource(img.getAttribute("src") || "", this.thumbnailCandidates(video));
-      if (next) img.src = next;
+    onImageError(event, id) {
+      if (!event.target.dataset.error) {
+        event.target.src = getPrimaryThumbnail(id);
+        event.target.dataset.error = true;
+      }
     },
     onChannelIconError(event) {
       event.target.style.display = "none";

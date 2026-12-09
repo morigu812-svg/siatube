@@ -1,5 +1,4 @@
 import { resolveThumbnailSource } from "../network/thumbnailSource.js";
-import { rankThumbnailEntries, bestThumbnail } from "../media/thumbnailQuality.js";
 
 function firstNonEmpty(...values) {
   return values.find((value) => value !== null && value !== undefined && value !== "") ?? "";
@@ -20,13 +19,19 @@ function localeMatches(code, locale) {
     normalizedCode.split("-")[0] === normalizedLocale.split("-")[0];
 }
 
-function thumbnailSet(item, fallback = "") {
-  const candidates = rankThumbnailEntries(item, fallback);
-  const actual = candidates.filter(entry => !entry.fallback);
-  const standard = actual[0] || candidates[0];
-  const medium = actual.slice().reverse().find(entry => entry.width >= 320) || standard;
-  const defaultValue = actual.at(-1) || standard;
-  return { default: defaultValue, medium, standard, candidates };
+function thumbnailSet(thumbnails, fallback = "") {
+  const list = asArray(thumbnails).filter((item) => item && item.url);
+  const sorted = list.slice().sort((a, b) => (Number(a.width) || 0) - (Number(b.width) || 0));
+  const medium = sorted.find((item) => (Number(item.width) || 0) >= 320) || sorted.at(-1);
+  const standard = sorted.at(-1) || medium;
+  const defaultValue = sorted[0] || medium || standard;
+  const fallbackItem = fallback ? { url: fallback } : undefined;
+
+  return {
+    default: defaultValue || fallbackItem,
+    medium: medium || fallbackItem,
+    standard: standard || fallbackItem,
+  };
 }
 
 export function normalizeSearchItem(item) {
@@ -62,7 +67,7 @@ export function normalizeSearchItem(item) {
     playlistId: item.playlistId || "",
     title: item.title || "",
     thumbnails: thumbnailSet(
-      item,
+      item.thumbnails,
       videoId ? resolveThumbnailSource(videoId) : ""
     ),
     duration: item.duration || "",
@@ -115,7 +120,7 @@ export function normalizePlaylistItem(item) {
     author: item.author || "",
     views: firstNonEmpty(item.views, item.viewCount),
     viewCount: firstNonEmpty(item.viewCount, item.views),
-    thumbnail: bestThumbnail(item) || item.thumbnail || "",
+    thumbnail: item.thumbnail || "",
     icon: item.icon || "",
   };
 }
@@ -155,7 +160,7 @@ function normalizeChannelItem(item) {
     voteCount: item.voteCount || "",
     commentCount: item.commentCount || "",
     description: item.description || "",
-    thumbnail: bestThumbnail(item) || item.thumbnail || "",
+    thumbnail: item.thumbnail || "",
     thumbnailUrl: item.thumbnailUrl || "",
     icon: item.icon || "",
     iconUrl: item.iconUrl || "",

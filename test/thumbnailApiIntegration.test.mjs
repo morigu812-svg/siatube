@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { channel, playlist, search, video, setEmbeddedThumbnailPreference, __resetApiRateLimitForTests } from "../src/services/api/siatubeApi.js";
+import { channel, playlist, search, video } from "../src/services/api/siatubeApi.js";
 import { __resetThumbnailSourceForTests } from "../src/services/network/thumbnailSource.js";
 import {
   __resetGuardSessionForTests,
@@ -38,7 +38,6 @@ function installGlobals(t, { youtube = false, proxy = false, verified = true } =
   __resetGuardSessionForTests();
   __resetChallengeForTests();
   __resetThumbnailSourceForTests();
-  __resetApiRateLimitForTests();
   globalThis.Image = class {
     set src(value) {
       this.currentSrc = value;
@@ -66,7 +65,6 @@ function installGlobals(t, { youtube = false, proxy = false, verified = true } =
     __resetGuardSessionForTests();
     __resetChallengeForTests();
     __resetThumbnailSourceForTests();
-    __resetApiRateLimitForTests();
     for (const [name, value] of Object.entries(originals)) {
       if (value === undefined) delete globalThis[name];
       else globalThis[name] = value;
@@ -240,97 +238,4 @@ test("aborting during route detection prevents the API request", async (t) => {
   assert.equal(fetched, false);
   // Other callers can still share this probe after one caller aborts.
   pendingImage.onerror?.();
-});
-
-for (const mode of ["youtube", "url", "txt"]) {
-  test(`KazuTube search uses the original adaptive ${mode} thumbnail mode`, async (t) => {
-    const images = installGlobals(t, { youtube: mode === "youtube", proxy: mode === "url" });
-    setEmbeddedThumbnailPreference(true);
-    t.after(() => setEmbeddedThumbnailPreference(false));
-    const requests = [];
-    globalThis.fetch = async input => {
-      requests.push(new URL(input));
-      return jsonResponse({
-        items: [{ videoId: VIDEO_ID, thumbnail: mode === "txt" ? DATA_IMAGE : mode === "youtube" ? YOUTUBE_IMAGE : VIDEO_ID }],
-        continuationToken: "next",
-      });
-    };
-    const payload = await search({q: "猫", token:"page2"}, { retries: 0 });
-    assert.equal(requests.length, 1);
-    assert.equal(requests[0].searchParams.get("img"), mode);
-    assert.equal(requests[0].searchParams.get("q"), "猫");
-    assert.equal(requests[0].searchParams.get("token"), "page2");
-    assert.equal(requests[0].searchParams.get("guard_sid"), SESSION_ID);
-    assert.equal(payload.continuationToken, "next");
-    const thumbnail = payload.items[0].thumbnail;
-    if (mode === "txt") assert.equal(thumbnail, DATA_IMAGE);
-    else if (mode === "youtube") assert.equal(thumbnail, YOUTUBE_IMAGE);
-    else assert.equal(new URL(thumbnail).searchParams.get("token"), VIDEO_ID);
-    assert.equal(images[0].hostname, "img.youtube.com");
-  });
-}
-
-test("adaptive search does not automatically retry failed requests or change routes", async (t) => {
-  installGlobals(t, { youtube: true });
-  setEmbeddedThumbnailPreference(true);
-  t.after(() => setEmbeddedThumbnailPreference(false));
-  for (const [status, code] of [[403,"FORBIDDEN"],[415,"IMAGE_FORMAT_ERROR"],[429,"RATE_LIMITED"],[451,"RESTRICTED"],[503,"UNAVAILABLE"]]) {
-    const requests = [];
-    globalThis.fetch = async input => {
-      requests.push(new URL(input));
-      return jsonResponse({code}, status);
-    };
-    await assert.rejects(search("猫", {retries: 0}));
-    assert.equal(requests.length, 1);
-    assert.equal(requests[0].searchParams.get("img"), "youtube");
-    __resetApiRateLimitForTests();
-  }
-});
-
-test("existing non-search embedded image mode remains unchanged", async (t) => {
-  const images = installGlobals(t, { youtube: true });
-  setEmbeddedThumbnailPreference(true);
-  t.after(() => setEmbeddedThumbnailPreference(false));
-  const requests = [];
-  globalThis.fetch = async input => {
-    requests.push(new URL(input));
-    return jsonResponse({thumbnail: DATA_IMAGE});
-  };
-  const payload = await channel("UCexample", {retries:0});
-  assert.equal(requests.length, 1);
-  assert.equal(requests[0].searchParams.get("img"), "txt");
-  assert.equal(payload.thumbnail, DATA_IMAGE);
-  assert.equal(images.length,0);
-});
-
-
-test("search sends only one image-inclusive API request and stops during rate limiting", async (t) => {
-  installGlobals(t);
-  setEmbeddedThumbnailPreference(true);
-  t.after(() => setEmbeddedThumbnailPreference(false));
-  const requests = [];
-  globalThis.fetch = async input => {
-    requests.push(new URL(input));
-    return new Response("Service unavailable (Status 429)", {
-      status: 429, headers: {"Retry-After": "45"},
-    });
-  };
-  await assert.rejects(search("猫"), error => error.status === 429 && error.retryAfterMs === 45000);
-  await assert.rejects(search("犬"), error => error.status === 429 && error.retryAfterMs > 0);
-  assert.equal(requests.length, 1);
-  assert.equal(requests[0].searchParams.get("img"), "txt");
-});
-
-test("recognizes a proxy-wrapped rate-limit error and does not retry immediately", async (t) => {
-  installGlobals(t);
-  setEmbeddedThumbnailPreference(true);
-  t.after(() => setEmbeddedThumbnailPreference(false));
-  let calls = 0;
-  globalThis.fetch = async () => {
-    calls += 1;
-    return jsonResponse({error:"Service unavailable (Status 429)",retryAfter:20});
-  };
-  await assert.rejects(search("猫"), error => error.status === 429 && error.retryAfterMs === 20000);
-  await assert.rejects(search("猫"), error => error.status === 429);
-  assert.equal(calls, 1);
 });

@@ -72,7 +72,6 @@ function updateFromResponse(response, options) {
 }
 
 async function sendGuardRequest(send, url, signal) {
-  if (signal?.aborted) throw abortError(signal);
   let response;
   try {
     response = await send(url, { signal, cache: "no-store" });
@@ -84,7 +83,6 @@ async function sendGuardRequest(send, url, signal) {
       retryable: false,
     });
   }
-  if (signal?.aborted) throw abortError(signal);
   updateFromResponse(response);
   if (response.status === 429 && response.payload?.code === "RATE_LIMITED") {
     const seconds = Number(response.payload.retryAfter);
@@ -259,33 +257,20 @@ async function runChallengeWithoutLock({ send, signal, solve = solveGuardChallen
 }
 
 async function runChallenge(options) {
-  // Bound authentication even if the initiating caller has disabled timeouts.
-  const parentSignal = options.signal;
-  const controller = new AbortController();
-  const signal = controller.signal;
-  const onAbort = () => controller.abort(parentSignal?.reason);
-  if (parentSignal?.aborted) onAbort();
-  else parentSignal?.addEventListener("abort", onAbort, { once: true });
-  const deadline = setTimeout(() => controller.abort(), 30000);
-  const bounded = { ...options, signal };
   const progressTimer = setTimeout(() => emitProgress("working"), 250);
   try {
-    if (signal.aborted) throw abortError(signal);
     const locks = globalThis.navigator?.locks;
     if (locks && typeof locks.request === "function") {
-      await locks.request(LOCK_NAME, { signal }, async () => {
-        if (signal.aborted) throw abortError(signal);
-        if (!(await fetchGuardStatus(bounded.send, signal))) {
-          await runChallengeWithoutLock(bounded);
+      await locks.request(LOCK_NAME, async () => {
+        if (!(await fetchGuardStatus(options.send, options.signal))) {
+          await runChallengeWithoutLock(options);
         }
       });
     } else {
-      await runChallengeWithoutLock(bounded);
+      await runChallengeWithoutLock(options);
     }
   } finally {
-    clearTimeout(deadline);
     clearTimeout(progressTimer);
-    parentSignal?.removeEventListener("abort", onAbort);
     emitProgress("idle");
   }
 }

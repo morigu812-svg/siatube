@@ -314,18 +314,13 @@ async function performGet(url, options, proxyUrl, proxyTransport) {
       status,
       payload,
       guardAction: null,
-      retryAfterHeader: proxyResponse.retryAfter == null ? null : String(proxyResponse.retryAfter),
     };
   } else {
     const response = await fetch(proxiedRequestUrl(url, { url: proxyUrl }), options);
     result = {
       ok: response.ok,
       status: response.status,
-      payload: await readJson(response, redactGuardUrl(url)).catch(error => {
-        if (response.status === 429) return null;
-        throw error;
-      }),
-      retryAfterHeader: response.headers?.get?.("Retry-After") || null,
+      payload: await readJson(response, redactGuardUrl(url)),
       guardAction: response.headers?.get?.("X-Guard-Action") || null,
     };
   }
@@ -334,11 +329,8 @@ async function performGet(url, options, proxyUrl, proxyTransport) {
   // JSONP. Restore known guard statuses before authentication and validation.
   if (proxyUrl && result.status === 200) {
     if (result.payload?.code === "CHALLENGE_REQUIRED") result.status = 403;
+    if (result.payload?.code === "RATE_LIMITED") result.status = 429;
     result.ok = result.ok && result.status >= 200 && result.status < 300;
-  }
-  if (kazuIsRateLimited(result)) {
-    result.status = 429;
-    result.ok = false;
   }
   return result;
 }
@@ -368,7 +360,7 @@ function finalizeRequestError(error, proxyUrl, proxyTransport) {
     if (!proxyUsed) confirmDirectApiBlock(finalError);
   }
 
-  if (proxyUsed && finalError.status !== 429) {
+  if (proxyUsed) {
     void recordRequestProxyLoadFailure(proxyUrl, {
       error: finalError,
       transport: proxyTransport,
@@ -398,51 +390,6 @@ function delay(ms, signal) {
 /**
  * Perform a GET request against the configured SiaTube origin and parse JSON.
  */
-let kazuRateLimitUntil = 0;
-
-function kazuRetryAfterMs(header, payload) {
-  const delays = [];
-  if (typeof header === "string" && header.trim()) {
-    const value = header.trim();
-    const seconds = /^\d+(?:\.\d+)?$/.test(value) ? Number(value) : NaN;
-    if (Number.isFinite(seconds)) delays.push(seconds * 1000);
-    else {
-      const date = Date.parse(value);
-      if (Number.isFinite(date)) delays.push(Math.max(0, date - Date.now()));
-    }
-  }
-  if (payload?.retryAfter != null && payload.retryAfter !== "") {
-    const seconds = Number(payload.retryAfter);
-    if (Number.isFinite(seconds) && seconds >= 0) delays.push(seconds * 1000);
-  }
-  return delays.length ? Math.max(1000, ...delays) : 60000;
-}
-
-function kazuIsRateLimited(result) {
-  const payload = result?.payload;
-  return Number(result?.status) === 429 || payload?.code === "RATE_LIMITED" ||
-    Number(payload?.status) === 429 ||
-    [payload?.error, payload?.message, payload?.reason, typeof payload === "string" ? payload : null]
-      .some(value => typeof value === "string" && /\bstatus\s*[:=]?\s*429\b/i.test(value));
-}
-
-function kazuRateLimitError(result, url) {
-  const error = new SiaTubeApiError("アクセスが集中しています（HTTP 429）", {
-    code: "RATE_LIMITED", status: 429, url,
-    payload: redactGuardPayload(result?.payload), retryable: true,
-  });
-  error.retryAfterMs = result?.retryAfterMs ?? kazuRetryAfterMs(result?.retryAfterHeader, result?.payload);
-  return error;
-}
-
-function kazuRememberRateLimit(error) {
-  if (error?.status !== 429) return;
-  error.retryAfterMs ??= kazuRetryAfterMs(null, error.payload);
-  kazuRateLimitUntil = Math.max(kazuRateLimitUntil, Date.now() + error.retryAfterMs);
-}
-
-export function __resetApiRateLimitForTests() { kazuRateLimitUntil = 0; }
-
 export async function getJson(path, options = {}) {
   const {
     query = {},
@@ -452,7 +399,7 @@ export async function getJson(path, options = {}) {
   } = options;
   let timeout = normalizeTimeout(options.timeout);
   try {
-    if (options.respectDisabledTimeouts !== false && loadDisableTimeouts()) timeout = 0;
+    if (loadDisableTimeouts()) timeout = 0;
   } catch {}
   const retries = normalizeRetries(options.retries);
   const url = buildUrl(path, query).toString();
@@ -464,11 +411,6 @@ export async function getJson(path, options = {}) {
 
   if (signal?.aborted) {
     throw finalizeRequestError(abortError(signal, safeUrl), proxyUrl, proxyTransport);
-  }
-
-  const remaining = kazuRateLimitUntil - Date.now();
-  if (remaining > 0) {
-    throw kazuRateLimitError({ retryAfterMs: remaining }, safeUrl);
   }
 
   let lastError = null;
@@ -498,13 +440,10 @@ export async function getJson(path, options = {}) {
         ...(overrides.cache || cache ? { cache: overrides.cache || cache } : {}),
         signal: overrides.signal || controller.signal,
       }, proxyUrl, proxyTransport);
-      // Some asynchronous work (notably a shared authentication operation)
-      // may not observe this caller's abort signal. Always bound the caller's wait.
-      const response = await withSignal(guardedGet(url, {
+      const response = await guardedGet(url, {
         send,
         signal: controller.signal,
-      }), controller.signal);
-      if (response.status === 429) throw kazuRateLimitError(response, safeUrl);
+      });
       const result = validatePayload(response.payload, response, safeUrl);
       if (proxyUrl) {
         recordRequestProxyLoadSuccess(proxyUrl, { transport: proxyTransport });
@@ -544,11 +483,11 @@ export async function getJson(path, options = {}) {
     }
 
     if (!lastError.retryable || attempt >= retries) {
-      kazuRememberRateLimit(lastError);
       throw finalizeRequestError(lastError, proxyUrl, proxyTransport);
     }
-    const retryDelay = lastError.status === 429
-      ? (lastError.retryAfterMs ?? kazuRetryAfterMs(null, lastError.payload)) + Math.floor(Math.random() * 251)
+    const retryAfter = Number(lastError.payload?.retryAfter);
+    const retryDelay = lastError.status === 429 && Number.isFinite(retryAfter) && retryAfter >= 0
+      ? retryAfter * 1_000 + Math.floor(Math.random() * 251)
       : RETRY_DELAY_MS * (attempt + 1);
     try {
       await delay(retryDelay, signal);
@@ -564,32 +503,13 @@ export async function getJson(path, options = {}) {
   );
 }
 
-let preferEmbeddedThumbnails = false;
-
-export function setEmbeddedThumbnailPreference(enabled) {
-  preferEmbeddedThumbnails = enabled === true;
-}
-
 async function getThumbnailJson(path, options = {}, videoId = "") {
   const { signal } = options;
   if (signal?.aborted) throw abortError(signal);
 
-  // Use the original adaptive thumbnail selection for search. Keep the
-  // existing authentication, selected API proxy and rate-limit handling.
-  const isSearch = path === "/api/search";
-  if (preferEmbeddedThumbnails && isSearch) {
-    const configured = Number(options.timeout);
-    options = {
-      ...options,
-      timeout: configured > 0 ? Math.min(configured, 30000) : 30000,
-      respectDisabledTimeouts: false,
-      retries: 0,
-    };
-  }
-
   let mode;
   try {
-    mode = preferEmbeddedThumbnails && !isSearch ? "txt" : await selectThumbnailMode({ signal });
+    mode = await selectThumbnailMode({ signal });
   } catch (error) {
     if (signal?.aborted) throw abortError(signal);
     throw error;
@@ -645,9 +565,6 @@ export function suggest(keyword, options = {}) {
   const value = requireString(keyword, "keyword");
   return getJson("/api/suggest/", {
     ...requestOptions(options),
-    timeout: options.timeout ?? 15000,
-    respectDisabledTimeouts: false,
-    retries: options.retries ?? 0,
     query: { keyword: value },
   });
 }
@@ -728,10 +645,7 @@ export function playlist(id, options = {}) {
 
 function withSignal(promise, signal) {
   if (!signal) return promise;
-  if (signal.aborted) {
-    void promise.catch(() => {});
-    return Promise.reject(abortError(signal));
-  }
+  if (signal.aborted) return Promise.reject(abortError(signal));
 
   return new Promise((resolve, reject) => {
     const onAbort = () => {
