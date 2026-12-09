@@ -574,25 +574,22 @@ async function getThumbnailJson(path, options = {}, videoId = "") {
   const { signal } = options;
   if (signal?.aborted) throw abortError(signal);
 
-  // Restore the embedded image response used before the URL-only regression.
-  // Keep a single request on the existing authenticated endpoint; do not
-  // retry the search or change routes if the request fails.
-  if (preferEmbeddedThumbnails && path === "/api/search") {
+  // Use the original adaptive thumbnail selection for search. Keep the
+  // existing authentication, selected API proxy and rate-limit handling.
+  const isSearch = path === "/api/search";
+  if (preferEmbeddedThumbnails && isSearch) {
     const configured = Number(options.timeout);
-    const payload = await getJson(path, {
+    options = {
       ...options,
       timeout: configured > 0 ? Math.min(configured, 30000) : 30000,
       respectDisabledTimeouts: false,
       retries: 0,
-      query: { ...options.query, img: "txt" },
-    });
-    if (signal?.aborted) throw abortError(signal);
-    return normalizeThumbnailPayload(payload, { mode: "txt", videoId });
+    };
   }
 
   let mode;
   try {
-    mode = preferEmbeddedThumbnails ? "txt" : await selectThumbnailMode({ signal });
+    mode = preferEmbeddedThumbnails && !isSearch ? "txt" : await selectThumbnailMode({ signal });
   } catch (error) {
     if (signal?.aborted) throw abortError(signal);
     throw error;
