@@ -13,7 +13,6 @@ const VIDEO_ID = "dQw4w9WgXcQ";
 const SESSION_ID = "S".repeat(43);
 const CHALLENGE_ID = "H".repeat(22);
 const DATA_IMAGE = "data:image/jpeg;base64,AAECAw==";
-const YOUTUBE_IMAGE = `https://img.youtube.com/vi/${VIDEO_ID}/hqdefault.jpg`;
 
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -80,26 +79,23 @@ const resources = [
   ["playlist", () => playlist("PLexample", { token: "next+page", v: VIDEO_ID, raw: true, retries: 0 })],
 ];
 
-for (const mode of ["youtube", "url", "txt"]) {
+for (const [availability, config] of [
+  ["direct image host available", { youtube: true }],
+  ["image proxy available", { proxy: true }],
+  ["neither image host available", {}],
+]) {
   for (const [name, request] of resources) {
-    test(`${name} requests img=${mode} using the available thumbnail route`, async (t) => {
-      const images = installGlobals(t, {
-        youtube: mode === "youtube",
-        proxy: mode === "url",
-      });
+    test(`${name} requests embedded image data in one authenticated request (${availability})`, async (t) => {
+      const images = installGlobals(t, config);
       const requests = [];
       globalThis.fetch = async (input) => {
         requests.push(new URL(input));
-        return jsonResponse({
-          videoId: VIDEO_ID,
-          thumbnail: mode === "url" ? VIDEO_ID : mode === "youtube" ? YOUTUBE_IMAGE : DATA_IMAGE,
-        });
+        return jsonResponse({ videoId: VIDEO_ID, thumbnail: DATA_IMAGE });
       };
 
       const payload = await request();
-
       assert.equal(requests.length, 1);
-      assert.equal(requests[0].searchParams.get("img"), mode);
+      assert.equal(requests[0].searchParams.get("img"), "txt");
       assert.equal(requests[0].searchParams.get("raw"), "true");
       assert.equal(requests[0].searchParams.get("guard_sid"), SESSION_ID);
       if (name === "search" || name === "playlist") {
@@ -112,24 +108,13 @@ for (const mode of ["youtube", "url", "txt"]) {
         assert.equal(decodeURIComponent(requests[0].pathname),
           `/api/video/${VIDEO_ID}====token==i==related+page==p==depth==i==2`);
       }
-      if (mode === "url") {
-        const thumbnail = new URL(payload.thumbnail);
-        assert.equal(thumbnail.origin, "https://siatube-web.online");
-        assert.equal(thumbnail.searchParams.get("token"), VIDEO_ID);
-        assert.equal(thumbnail.searchParams.get("guard_sid"), SESSION_ID);
-        for (const image of images.filter((url) => url.hostname === "siatube-web.online")) {
-          assert.equal(image.searchParams.get("guard_sid"), SESSION_ID);
-        }
-      } else {
-        assert.equal(payload.thumbnail, mode === "youtube" ? YOUTUBE_IMAGE : DATA_IMAGE);
-      }
-      assert.equal(images[0].hostname, "img.youtube.com");
-      assert.equal(images.some((url) => url.hostname === "siatube-web.online"), mode !== "youtube");
+      assert.equal(payload.thumbnail, DATA_IMAGE);
+      assert.equal(images.length, 0);
     });
   }
 }
 
-test("a new session authenticates the url request before checking the thumbnail proxy", async (t) => {
+test("a new session still authenticates and replays the embedded image request", async (t) => {
   const images = installGlobals(t, { proxy: true, verified: false });
   const requests = [];
   globalThis.fetch = async (input) => {
@@ -139,7 +124,7 @@ test("a new session authenticates the url request before checking the thumbnail 
       if (!url.searchParams.has("guard_sid")) {
         return jsonResponse({ code: "CHALLENGE_REQUIRED", sessionId: SESSION_ID }, 403);
       }
-      return jsonResponse({ items: [{ videoId: VIDEO_ID, thumbnails: [{ url: VIDEO_ID }] }] });
+      return jsonResponse({ items: [{ videoId: VIDEO_ID, thumbnails: [{ url: DATA_IMAGE }] }] });
     }
     if (url.pathname.endsWith("/status")) {
       return jsonResponse({ verified: false, sessionId: SESSION_ID });
@@ -171,71 +156,55 @@ test("a new session authenticates the url request before checking the thumbnail 
   assert.equal(searches[0].searchParams.get("guard_sid"), null);
   assert.equal(searches[1].searchParams.get("guard_sid"), SESSION_ID);
   for (const url of searches) {
-    assert.equal(url.searchParams.get("img"), "url");
+    assert.equal(url.searchParams.get("img"), "txt");
     assert.equal(url.searchParams.get("token"), "next+page");
   }
-  const thumbnail = new URL(payload.items[0].thumbnails[0].url);
-  assert.equal(thumbnail.searchParams.get("guard_sid"), SESSION_ID);
-  assert.equal(images.filter((url) => url.hostname === "siatube-web.online").length, 1);
-  assert.equal(images.at(-1).searchParams.get("guard_sid"), SESSION_ID);
+  assert.equal(payload.items[0].thumbnails[0].url, DATA_IMAGE);
+  assert.equal(images.length, 0);
 });
 
-test("a blocked proxy after authentication refetches the same page as base64", async (t) => {
-  installGlobals(t, { verified: false });
+test("the response format does not trigger duplicate page requests", async (t) => {
+  installGlobals(t);
   const requests = [];
   globalThis.fetch = async (input) => {
-    const url = new URL(input);
-    requests.push(url);
+    requests.push(new URL(input));
     return jsonResponse({
-      sessionId: SESSION_ID,
-      verifiedUntil: Math.floor(Date.now() / 1_000) + 60,
-      items: [{ videoId: VIDEO_ID, thumbnail: url.searchParams.get("img") === "txt" ? DATA_IMAGE : VIDEO_ID }],
+      items: [{ videoId: VIDEO_ID, thumbnail: DATA_IMAGE }],
       nextToken: "continuation",
     });
   };
-
   const payload = await playlist("PLexample", {
-    token: "next+page",
-    v: VIDEO_ID,
-    raw: true,
-    retries: 0,
+    token: "next+page", v: VIDEO_ID, raw: true, retries: 0,
   });
-
-  assert.deepEqual(requests.map((url) => url.searchParams.get("img")), ["url", "txt"]);
-  for (const url of requests) {
-    assert.equal(url.pathname, "/api/playlist/PLexample");
-    assert.equal(url.searchParams.get("token"), "next+page");
-    assert.equal(url.searchParams.get("v"), VIDEO_ID);
-    assert.equal(url.searchParams.get("raw"), "true");
-  }
-  assert.equal(requests[1].searchParams.get("guard_sid"), SESSION_ID);
+  assert.deepEqual(requests.map(url => url.searchParams.get("img")), ["txt"]);
+  assert.equal(requests[0].searchParams.get("guard_sid"), SESSION_ID);
+  assert.equal(requests[0].searchParams.get("token"), "next+page");
+  assert.equal(requests[0].searchParams.get("v"), VIDEO_ID);
   assert.equal(payload.items[0].thumbnail, DATA_IMAGE);
   assert.equal(payload.nextToken, "continuation");
-  assert.equal("sessionId" in payload, false);
 });
 
-test("aborting during route detection prevents the API request", async (t) => {
+test("an already cancelled search does not issue a request", async (t) => {
   installGlobals(t);
   let fetched = false;
-  let imageStarted;
-  let pendingImage;
-  const started = new Promise((resolve) => { imageStarted = resolve; });
-  globalThis.Image = class {
-    set src(value) {
-      if (!value) return;
-      pendingImage = this;
-      imageStarted();
-    }
-  };
   globalThis.fetch = async () => { fetched = true; return jsonResponse({ items: [] }); };
   const controller = new AbortController();
-
-  const pending = search("猫", { signal: controller.signal, retries: 0 });
-  await started;
   controller.abort();
-
-  await assert.rejects(pending, { name: "AbortError", code: "ABORTED" });
+  await assert.rejects(search("猫", { signal: controller.signal, retries: 0 }),
+    { name: "AbortError", code: "ABORTED" });
   assert.equal(fetched, false);
-  // Other callers can still share this probe after one caller aborts.
-  pendingImage.onerror?.();
+});
+
+test("an authorization denial or rate limit is not followed by another image format request", async (t) => {
+  installGlobals(t);
+  for (const status of [403, 429]) {
+    const requests = [];
+    globalThis.fetch = async (input) => {
+      requests.push(new URL(input));
+      return jsonResponse({ message: "request denied" }, status);
+    };
+    await assert.rejects(search("猫", { retries: 0 }));
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].searchParams.get("img"), "txt");
+  }
 });

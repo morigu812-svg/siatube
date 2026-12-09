@@ -2,11 +2,7 @@ import { SIATUBE_API_ORIGIN } from "../../config/api.js";
 import { guardedGet } from "../guard/guarded-request.js";
 import { redactGuardPayload, redactGuardUrl } from "../guard/guard-session.js";
 import { loadDisableTimeouts } from "../storage/settingsManager.js";
-import {
-  isThumbnailProxyAvailable,
-  normalizeThumbnailPayload,
-  selectThumbnailMode,
-} from "../network/thumbnailSource.js";
+import { normalizeThumbnailPayload } from "../network/thumbnailSource.js";
 import {
   isRequestProxyLoadFailure,
   loadRequestProxy,
@@ -507,36 +503,14 @@ async function getThumbnailJson(path, options = {}, videoId = "") {
   const { signal } = options;
   if (signal?.aborted) throw abortError(signal);
 
-  let mode;
-  try {
-    mode = await selectThumbnailMode({ signal });
-  } catch (error) {
-    if (signal?.aborted) throw abortError(signal);
-    throw error;
-  }
-  if (signal?.aborted) throw abortError(signal);
-
-  const request = (img) => getJson(path, {
+  // Request the API's embedded-image representation, as used by the
+  // earlier working thumbnail release. Keep existing authentication,
+  // transport, request limits, cancellation, and error handling intact.
+  const mode = "txt";
+  const payload = await getJson(path, {
     ...options,
-    query: { ...options.query, img },
+    query: { ...options.query, img: mode },
   });
-  let payload = await request(mode);
-  if (mode === "url") {
-    // The first API request may establish or renew the authenticated session.
-    // Test the image proxy with that session before exposing its image URLs.
-    let available;
-    try {
-      available = await isThumbnailProxyAvailable({ signal });
-    } catch (error) {
-      if (signal?.aborted) throw abortError(signal);
-      throw error;
-    }
-    if (signal?.aborted) throw abortError(signal);
-    if (!available) {
-      mode = "txt";
-      payload = await request(mode);
-    }
-  }
   if (signal?.aborted) throw abortError(signal);
   return normalizeThumbnailPayload(payload, { mode, videoId });
 }
