@@ -498,10 +498,12 @@ export async function getJson(path, options = {}) {
         ...(overrides.cache || cache ? { cache: overrides.cache || cache } : {}),
         signal: overrides.signal || controller.signal,
       }, proxyUrl, proxyTransport);
-      const response = await guardedGet(url, {
+      // Some asynchronous work (notably a shared authentication operation)
+      // may not observe this caller's abort signal. Always bound the caller's wait.
+      const response = await withSignal(guardedGet(url, {
         send,
         signal: controller.signal,
-      });
+      }), controller.signal);
       if (response.status === 429) throw kazuRateLimitError(response, safeUrl);
       const result = validatePayload(response.payload, response, safeUrl);
       if (proxyUrl) {
@@ -646,6 +648,8 @@ export function suggest(keyword, options = {}) {
   const value = requireString(keyword, "keyword");
   return getJson("/api/suggest/", {
     ...requestOptions(options),
+    timeout: options.timeout ?? 15000,
+    respectDisabledTimeouts: false,
     retries: options.retries ?? 0,
     query: { keyword: value },
   });
@@ -727,7 +731,10 @@ export function playlist(id, options = {}) {
 
 function withSignal(promise, signal) {
   if (!signal) return promise;
-  if (signal.aborted) return Promise.reject(abortError(signal));
+  if (signal.aborted) {
+    void promise.catch(() => {});
+    return Promise.reject(abortError(signal));
+  }
 
   return new Promise((resolve, reject) => {
     const onAbort = () => {

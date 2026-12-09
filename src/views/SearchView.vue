@@ -53,8 +53,8 @@ function searchErrorMessage(error, fallback) {
     const seconds = Math.max(1, Math.ceil((error.retryAfterMs ?? 60000) / 1000));
     return "アクセスが集中しています。約" + seconds + "秒後に再試行してください。（HTTP 429）";
   }
+  if (error?.code === "TIMEOUT") return "30秒以内に検索結果を取得できませんでした。通信状況を確認してから再試行してください。";
   if (error?.connectionFailure) return error.message;
-  if (error?.code === "TIMEOUT") return fallback + "（タイムアウト）";
   if (Number.isInteger(error?.status) && error.status >= 400 && error.status <= 599) {
     return fallback + "（HTTP " + error.status + "）";
   }
@@ -135,7 +135,7 @@ export default {
 
       try {
         const started = performance.now();
-        const data = await searchSiaTube({ query: token ? "" : q, token });
+        const data = await searchSiaTube({ query: token ? "" : q, token }, { timeout: 30000, retries: 0 });
         if (sequence !== this.searchSequence) return;
 
         const received = performance.now();

@@ -24,15 +24,27 @@ function urlWithCurrentSession(url) {
   return withGuardSession(url, loadGuardSession()?.sessionId);
 }
 
+function assertGuardRequestActive(signal) {
+  if (!signal?.aborted) return;
+  const error = new Error("Request was aborted");
+  error.name = "AbortError";
+  error.code = "ABORTED";
+  throw error;
+}
+
 export async function guardedGet(url, { send, signal }) {
+  assertGuardRequestActive(signal);
   if (!isGuardedApiUrl(url)) return send(url, { signal });
 
   let response = await send(urlWithCurrentSession(url), { signal });
+  assertGuardRequestActive(signal);
   acceptReturnedSession(response?.payload);
   if (!isChallengeRequired(response)) return response;
 
   await ensureGuardChallenge({ send, signal });
+  assertGuardRequestActive(signal);
   response = await send(urlWithCurrentSession(url), { signal });
+  assertGuardRequestActive(signal);
   acceptReturnedSession(response?.payload);
   return response;
 }
