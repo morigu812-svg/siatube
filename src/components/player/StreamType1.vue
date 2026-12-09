@@ -59,7 +59,7 @@
       </label>
       <button @click="reloadStream" class="reload-button">再読込み</button>
     </PlayerSettings>
-    <PlayerLoading v-if="!iframeLoaded" overlay />
+    <!-- Once the embed is mounted, never cover its own playback UI. -->
   </div>
   <PlayerLoading v-else-if="loading" />
 </template>
@@ -358,11 +358,13 @@ function initializePlayer(sequence) {
       onReady: (event) => {
         if (sequence !== requestSequence) return;
         playerReady = true;
+        iframeLoaded.value = true;
         if (autoplayEnabled.value) scheduleAutoplayStart(sequence, event.target);
         else if (repeatEnabled.value) startPlayerPlayback(event.target);
       },
       onStateChange: (event) => {
         if (sequence !== requestSequence) return;
+        if ([0, 1, 2, 3, 5].includes(event.data)) iframeLoaded.value = true;
         if (event.data === 1) {
           endedHandled = false;
           clearRepeatRestartTimers();

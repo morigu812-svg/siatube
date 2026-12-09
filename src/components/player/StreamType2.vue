@@ -204,11 +204,7 @@
         <button @click="reloadStream">再読込み</button>
       </template>
     </Type2PlayerControls>
-    <PlayerLoading
-      v-if="type2LoadingOverlayVisible"
-      class="type2-loading-overlay"
-      overlay
-    />
+    <!-- The player handles buffering itself after a stream has been selected. -->
   </div>
   <PlayerLoading v-else-if="loading">
     <div class="stream-status-panel">
@@ -389,14 +385,6 @@ let muxedFallbackSelectionPending = false;
 let automaticQualitySelection = false;
 const failedQualities = new Set();
 let lastFailedSetup = "";
-const type2LoadingOverlayVisible = computed(() => Boolean(
-  selectedQuality.value &&
-  availableQualities.value.length > 0 &&
-  !externalM3u8Url.value &&
-  !playbackEstablished.value &&
-  !selectedQualityHasM3u8() &&
-  (!playerReady.value || playerBuffering.value)
-));
 const isQualitySwitching = ref(false);
 let qualitySwitchTimer = null;
 let syncPlayback = null;

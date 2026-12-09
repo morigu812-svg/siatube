@@ -1,5 +1,6 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createRenderer, nextTick, ssrContextKey } from "vue";
 import { createServer } from "vite";
@@ -238,7 +239,6 @@ test("an HLS external playback link is not covered by a loading overlay", async 
   state.selectedQuality = "720p";
   await flush();
   assert.equal(state.externalM3u8Url, "https://media.example/master.m3u8");
-  assert.equal(state.type2LoadingOverlayVisible, false);
 });
 
 test("replacing separate AV binds the new pair and disposes the old synchronization", async (t) => {
@@ -381,4 +381,19 @@ test("position restoration after a quality switch does not undo a later custom s
   assert.equal(video.currentTime, 55);
   video.dispatchEvent(new Event('loadedmetadata'));
   assert.equal(video.currentTime, 55);
+});
+
+test("startup skeleton is only rendered before a player exists, not over an iframe or selected media", () => {
+  for (const component of ["StreamType1.vue", "StreamType2.vue"]) {
+    const source = readFileSync(new URL("../src/components/player/" + component, import.meta.url), "utf8");
+    const template = source.split("<script setup>")[0];
+    assert.equal((template.match(/<PlayerLoading\b/g) || []).length, 1, component);
+    assert.match(template, /<PlayerLoading v-else-if="loading"/, component);
+    assert.doesNotMatch(template, /<PlayerLoading\b[^>]*\boverlay\b/s, component);
+  }
+});
+test("education iframe readiness can be confirmed by player callbacks even without iframe load", () => {
+  const source = readFileSync(new URL("../src/components/player/StreamType1.vue", import.meta.url), "utf8");
+  assert.match(source, /playerReady = true;\s*iframeLoaded\.value = true;/);
+  assert.match(source, /\[0, 1, 2, 3, 5\]\.includes\(event\.data\)\) iframeLoaded\.value = true/);
 });
