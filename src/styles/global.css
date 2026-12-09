@@ -137,7 +137,7 @@ html body .settings-modal .proxy-jsonp-toggle.is-active {color:#b2f5ce!important
 html body .settings-modal .proxy-check-status-success {color:#b2f5ce!important;}
 html body .settings-modal :is(.proxy-check-status-error,.setting-error) {color:#ffc3cf!important;}
 html body :is(.proxy-default-button,.proxy-jsonp-toggle,.proxy-check-retry,.cancel-button,.retry-btn,.load-more-btn,.subscribe-button) {border-radius:999px!important;}
-html body .video-description {background:var(--kg-surface)!important;border:1px solid var(--kg-border);border-radius:18px;}
+html body div.video-description {background:var(--kg-surface)!important;border:1px solid var(--kg-border);border-radius:18px;}
 html body .video-container {border-radius:16px;}
 html body input,html body select,html body textarea {accent-color:#a9dfff;}
 /* Brief press and spring release, no perpetual interaction animation. */
@@ -400,4 +400,65 @@ html body #app .autoplay-notification {bottom:var(--kg-dock-clearance)!important
   html body #app :is(.header-wrapper,.sidebar,.settings-modal) {background:#173b70!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;}
   html body #app .sidebar .sidebar-nav::before {background:#416e9d;border-color:#85aaca;}
   html body :is(.video-item,.content-card,.playlist-card,.video-description) {background:#214775!important;}
+}
+
+/* Description readability: a padded glass panel on watch pages, plain text in history. */
+html body #app div.video-description {
+  box-sizing:border-box;
+  min-width:0;
+  padding:clamp(12px,1.7vw,20px);
+  margin:16px 0 20px;
+  font-size:.95rem;
+  line-height:1.8;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+html body #app .video-description > .description-preview {
+  max-height:7.2em;
+  margin:0;
+  overflow:hidden;
+  white-space:pre-wrap;
+}
+html body #app .description-preview p {margin:0;}
+html body #app .video-description > .description-full {
+  margin:0;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+html body #app .video-description > .description-toggle {
+  display:inline-flex;
+  align-items:center;
+  box-sizing:border-box;
+  min-height:36px;
+  margin:12px 0 0;
+  padding:5px 12px;
+  border:1px solid var(--kg-border);
+  border-radius:999px;
+  background:var(--kg-highlight);
+  color:var(--text-primary);
+  font-size:.875rem;
+  line-height:1.4;
+  white-space:normal;
+}
+html body #app .description-toggle:focus-visible {
+  outline:2px solid var(--accent-color);
+  outline-offset:3px;
+}
+html body #app .history-container .video-info > p.video-description {
+  background:transparent!important;
+  border:0!important;
+  border-radius:0;
+  padding:0;
+  margin:2px 0 0;
+  color:var(--text-secondary);
+  font-size:.875rem;
+  line-height:1.65;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
 }
