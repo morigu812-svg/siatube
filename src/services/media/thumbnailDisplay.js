@@ -1,7 +1,6 @@
 // Normalize only embedded raster images, never fetch or rewrite remote URLs.
 const KAZU_B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const KAZU_IMAGE_LIMIT = 16 * 1024 * 1024;
-const kazuConversions = new WeakMap();
 
 function kazuRasterMime(data) {
   const bytes = [];
@@ -59,45 +58,12 @@ export function normalizeKazuImageSource(value) {
   return normalizeKazuEmbeddedRaster(value) || value;
 }
 
-// Convert a successfully decoded embedded image, not an HTTP resource. A second
-// load event completes the ordered queue. Preserve the corrected original on error.
-export function onKazuThumbnailLoad(event) {
-  const image = event?.currentTarget || event?.target;
-  const source = image?.getAttribute?.("src");
-  if (!source || !image.naturalWidth || !image.naturalHeight) return false;
-  const previous = kazuConversions.get(image);
-  if (previous?.converted === source || (previous?.original === source && previous.restored)) return false;
-  if (previous?.original === source) {
-    image.src = previous.converted;
-    return true;
-  }
-  const raster = kazuEmbeddedRaster(source);
-  if (!raster || raster.mime === "image/jpeg") return false;
-  let canvas;
-  try {
-    canvas = image.ownerDocument.createElement("canvas");
-    const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight));
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    const ctx = canvas.getContext("2d", { alpha: false });
-    if (!ctx) return false;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const converted = canvas.toDataURL("image/jpeg", 0.9);
-    if (!/^data:image\/jpeg;base64,\/9j\//i.test(converted)) return false;
-    kazuConversions.set(image, { original: raster.source, converted, restored: false });
-    image.src = converted;
-    return true;
-  } catch { return false; }
-  finally { if (canvas) { canvas.width = 0; canvas.height = 0; } }
+// Keep the existing image event hooks compatible without re-encoding or
+// resizing the original image. MIME normalization alone preserves its bytes.
+export function onKazuThumbnailLoad() {
+  return false;
 }
 
-export function restoreKazuThumbnail(event) {
-  const image = event?.currentTarget || event?.target;
-  const previous = image && kazuConversions.get(image);
-  if (!previous || previous.restored || image.getAttribute?.("src") !== previous.converted) return false;
-  previous.restored = true;
-  image.src = previous.original;
-  return true;
+export function restoreKazuThumbnail() {
+  return false;
 }

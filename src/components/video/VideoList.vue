@@ -136,15 +136,14 @@ export default {
   methods: {
     thumbnailSource(video) {
       const source = video.type === "channel" ? (video.channelIcon || video.icon || "")
-        : (video.thumbnails?.medium?.url || video.thumbnails?.standard?.url || this.getPrimaryThumbnail(video.id));
+        : (video.thumbnails?.standard?.url || video.thumbnails?.medium?.url || this.getPrimaryThumbnail(video.id));
       return this.normalizeKazuImageSource(source);
     },
     onOrderedThumbnailLoad(event, index) {
       if (this.sequentialThumbnails &&
           (this.thumbnailFailed.includes(index) ||
            (index !== this.thumbnailCursor && index >= this.thumbnailFinished))) return;
-      // A decoded image is already displayable. Do not depend on a second
-      // load event from assigning the converted JPEG, especially in Safari.
+      // Reveal a decoded image immediately without any re-encoding.
       this.finishThumbnail(index, true);
       this.onKazuThumbnailLoad(event);
     },
@@ -196,6 +195,15 @@ export default {
       if (this.sequentialThumbnails &&
           (this.thumbnailFailed.includes(index) ||
            (index !== this.thumbnailCursor && index >= this.thumbnailFinished))) return;
+      // If the supplied high-resolution image fails, try the existing medium image once.
+      const medium = video.thumbnails?.medium?.url;
+      if (video.type !== "channel" && medium && event.target?.dataset &&
+          !event.target.dataset.mediumFallback &&
+          this.normalizeKazuImageSource(medium) !== event.target.getAttribute("src")) {
+        event.target.dataset.mediumFallback = "true";
+        event.target.src = this.normalizeKazuImageSource(medium);
+        return;
+      }
       if (!this.sequentialThumbnails) {
         if (video.type === "channel") this.onChannelIconError(event);
         else this.onImageError(event, video.id);

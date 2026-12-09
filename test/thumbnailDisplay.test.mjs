@@ -18,17 +18,20 @@ function verify(normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbn
     ok(normalizeKazuImageSource("data:image/jpeg;base64,"+data)===canonical,"actual signature "+mime);
     ok(normalizeKazuImageSource(data)===canonical,"bare base64 "+mime);
     ok(normalizeKazuImageSource("data:application/octet-stream;base64,"+data.replace(/=+$/,"").replace(/\+/g,"-").replace(/\//g,"_").replace(/(.{12})/g,"$1\n"))===canonical,"url safe "+mime);
-    let calls=0;
-    const canvas={getContext(){return {fillRect(){},drawImage(){calls++}}},toDataURL(mime,quality){ok(mime==="image/jpeg"&&quality===0.9,"encode jpeg");return "data:image/jpeg;base64,"+fixtures[0][1]}};
-    const image={src:canonical,naturalWidth:640,naturalHeight:360,getAttribute(){return this.src},ownerDocument:{createElement(){return canvas}}};
+    let canvasCalls=0, sourceWrites=0;
+    const image={
+      get src(){return canonical},
+      set src(value){sourceWrites++},
+      naturalWidth:3840,naturalHeight:2160,
+      getAttribute(){return canonical},
+      ownerDocument:{createElement(){canvasCalls++;throw Error("unexpected canvas")}}
+    };
     const ev={target:image};
-    if(mime==="image/jpeg")ok(!onKazuThumbnailLoad(ev)&&calls===0,"skip jpeg");
-    else {
-      ok(onKazuThumbnailLoad(ev)&&calls===1,"convert "+mime);
-      ok(!onKazuThumbnailLoad(ev)&&calls===1,"no conversion loop");
-      ok(restoreKazuThumbnail(ev)&&image.src===canonical,"preserve original");
-      ok(!onKazuThumbnailLoad(ev)&&calls===1,"no retry loop");
-    }
+    ok(!onKazuThumbnailLoad(ev),"no conversion "+mime);
+    ok(!onKazuThumbnailLoad(ev),"repeated load unchanged");
+    ok(!restoreKazuThumbnail(ev),"no replacement required");
+    ok(canvasCalls===0&&sourceWrites===0,"no resize, encoding or src write");
+    ok(image.src===canonical&&image.naturalWidth===3840&&image.naturalHeight===2160,"original image preserved");
   }
   for (const value of ["https://example.test/image.png","https://siatube-web.online/?token=test","data:image/jpeg;base64,AAEC","dQw4w9WgXcQ","data:image/svg+xml,%3Csvg%3E"]) {
     ok(normalizeKazuImageSource(value)===value,"unrelated source unchanged");
@@ -39,6 +42,6 @@ function verify(normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbn
   return checks;
 }
 
-test("embedded raster MIME normalization and JPEG conversion preserve successful decoding", () => {
+test("embedded raster MIME normalization preserves original bytes without recompression", () => {
   assert.ok(verify(normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbnail, assert.ok) > 40);
 });
