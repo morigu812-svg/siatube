@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { channel, playlist, search, video, setEmbeddedThumbnailPreference } from "../src/services/api/siatubeApi.js";
+import { channel, playlist, search, video, setEmbeddedThumbnailPreference, __resetApiRateLimitForTests } from "../src/services/api/siatubeApi.js";
 import { __resetThumbnailSourceForTests } from "../src/services/network/thumbnailSource.js";
 import {
   __resetGuardSessionForTests,
@@ -38,6 +38,7 @@ function installGlobals(t, { youtube = false, proxy = false, verified = true } =
   __resetGuardSessionForTests();
   __resetChallengeForTests();
   __resetThumbnailSourceForTests();
+  __resetApiRateLimitForTests();
   globalThis.Image = class {
     set src(value) {
       this.currentSrc = value;
@@ -65,6 +66,7 @@ function installGlobals(t, { youtube = false, proxy = false, verified = true } =
     __resetGuardSessionForTests();
     __resetChallengeForTests();
     __resetThumbnailSourceForTests();
+    __resetApiRateLimitForTests();
     for (const [name, value] of Object.entries(originals)) {
       if (value === undefined) delete globalThis[name];
       else globalThis[name] = value;
@@ -273,6 +275,7 @@ test("embedded search does not automatically retry failed requests or change rou
     await assert.rejects(search("猫", {retries: 0}));
     assert.equal(requests.length, 1);
     assert.equal(requests[0].searchParams.get("img"), "txt");
+    __resetApiRateLimitForTests();
   }
 });
 
@@ -293,72 +296,33 @@ test("existing non-search embedded image mode remains unchanged", async (t) => {
 });
 
 
-test("interactive search displays lightweight results before probing or fetching embedded images", async (t) => {
-  const images = installGlobals(t);
-  setEmbeddedThumbnailPreference(true);
-  t.after(() => setEmbeddedThumbnailPreference(false));
-  const requests = [];
-  const previews = [];
-  globalThis.fetch = async (input) => {
-    const url = new URL(input);
-    const mode = url.searchParams.get("img");
-    requests.push(mode);
-    if (mode === "txt") {
-      assert.equal(previews.length, 1);
-      assert.equal(previews[0].items[0].thumbnail, YOUTUBE_IMAGE);
-    }
-    return jsonResponse({ items: [{ videoId: VIDEO_ID, thumbnail: mode === "txt" ? DATA_IMAGE : YOUTUBE_IMAGE }], continuationToken: "next" });
-  };
-  const result = await search("猫", {
-    onPreview: (data) => { assert.equal(images.length, 0); previews.push(data); },
-  });
-  assert.deepEqual(requests, ["youtube", "txt"]);
-  assert.equal(result.items[0].thumbnail, DATA_IMAGE);
-  assert.equal(result.continuationToken, "next");
-});
-
-test("interactive search avoids a second API request when direct images work", async (t) => {
-  installGlobals(t, { youtube: true });
-  setEmbeddedThumbnailPreference(true);
-  t.after(() => setEmbeddedThumbnailPreference(false));
-  const requests = [];
-  globalThis.fetch = async input => {
-    requests.push(new URL(input).searchParams.get("img"));
-    return jsonResponse({ items: [{ videoId: VIDEO_ID, thumbnail: YOUTUBE_IMAGE }] });
-  };
-  const previews = [];
-  const result = await search("猫", { onPreview: data => previews.push(data) });
-  assert.deepEqual(requests, ["youtube"]);
-  assert.equal(previews.length, 1);
-  assert.equal(result.items[0].thumbnail, YOUTUBE_IMAGE);
-});
-
-test("interactive search keeps its initial results when image hydration fails", async (t) => {
+test("search sends only one image-inclusive API request and stops during rate limiting", async (t) => {
   installGlobals(t);
   setEmbeddedThumbnailPreference(true);
   t.after(() => setEmbeddedThumbnailPreference(false));
   const requests = [];
   globalThis.fetch = async input => {
-    const mode = new URL(input).searchParams.get("img");
-    requests.push(mode);
-    if (mode === "txt") return jsonResponse({code: "UNAVAILABLE"}, 503);
-    return jsonResponse({items: [{videoId: VIDEO_ID, title: "猫", thumbnail: YOUTUBE_IMAGE}]});
+    requests.push(new URL(input));
+    return new Response("Service unavailable (Status 429)", {
+      status: 429, headers: {"Retry-After": "45"},
+    });
   };
-  const result = await search("猫", {onPreview: () => {}});
-  assert.deepEqual(requests, ["youtube", "txt"]);
-  assert.equal(result.items[0].title, "猫");
+  await assert.rejects(search("猫"), error => error.status === 429 && error.retryAfterMs === 45000);
+  await assert.rejects(search("犬"), error => error.status === 429 && error.retryAfterMs > 0);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].searchParams.get("img"), "txt");
 });
 
-test("superseded interactive searches do not start thumbnail hydration", async (t) => {
+test("recognizes a proxy-wrapped rate-limit error and does not retry immediately", async (t) => {
   installGlobals(t);
   setEmbeddedThumbnailPreference(true);
   t.after(() => setEmbeddedThumbnailPreference(false));
-  const requests = [];
-  globalThis.fetch = async input => {
-    requests.push(new URL(input).searchParams.get("img"));
-    return jsonResponse({items: [{videoId: VIDEO_ID, thumbnail: YOUTUBE_IMAGE}]});
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return jsonResponse({error:"Service unavailable (Status 429)",retryAfter:20});
   };
-  let current = true;
-  await search("猫", { onPreview: () => { current = false; }, isCurrent: () => current });
-  assert.deepEqual(requests, ["youtube"]);
+  await assert.rejects(search("猫"), error => error.status === 429 && error.retryAfterMs === 20000);
+  await assert.rejects(search("猫"), error => error.status === 429);
+  assert.equal(calls, 1);
 });

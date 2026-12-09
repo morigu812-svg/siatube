@@ -314,13 +314,18 @@ async function performGet(url, options, proxyUrl, proxyTransport) {
       status,
       payload,
       guardAction: null,
+      retryAfterHeader: proxyResponse.retryAfter == null ? null : String(proxyResponse.retryAfter),
     };
   } else {
     const response = await fetch(proxiedRequestUrl(url, { url: proxyUrl }), options);
     result = {
       ok: response.ok,
       status: response.status,
-      payload: await readJson(response, redactGuardUrl(url)),
+      payload: await readJson(response, redactGuardUrl(url)).catch(error => {
+        if (response.status === 429) return null;
+        throw error;
+      }),
+      retryAfterHeader: response.headers?.get?.("Retry-After") || null,
       guardAction: response.headers?.get?.("X-Guard-Action") || null,
     };
   }
@@ -329,8 +334,11 @@ async function performGet(url, options, proxyUrl, proxyTransport) {
   // JSONP. Restore known guard statuses before authentication and validation.
   if (proxyUrl && result.status === 200) {
     if (result.payload?.code === "CHALLENGE_REQUIRED") result.status = 403;
-    if (result.payload?.code === "RATE_LIMITED") result.status = 429;
     result.ok = result.ok && result.status >= 200 && result.status < 300;
+  }
+  if (kazuIsRateLimited(result)) {
+    result.status = 429;
+    result.ok = false;
   }
   return result;
 }
@@ -360,7 +368,7 @@ function finalizeRequestError(error, proxyUrl, proxyTransport) {
     if (!proxyUsed) confirmDirectApiBlock(finalError);
   }
 
-  if (proxyUsed) {
+  if (proxyUsed && finalError.status !== 429) {
     void recordRequestProxyLoadFailure(proxyUrl, {
       error: finalError,
       transport: proxyTransport,
@@ -390,6 +398,51 @@ function delay(ms, signal) {
 /**
  * Perform a GET request against the configured SiaTube origin and parse JSON.
  */
+let kazuRateLimitUntil = 0;
+
+function kazuRetryAfterMs(header, payload) {
+  const delays = [];
+  if (typeof header === "string" && header.trim()) {
+    const value = header.trim();
+    const seconds = /^\d+(?:\.\d+)?$/.test(value) ? Number(value) : NaN;
+    if (Number.isFinite(seconds)) delays.push(seconds * 1000);
+    else {
+      const date = Date.parse(value);
+      if (Number.isFinite(date)) delays.push(Math.max(0, date - Date.now()));
+    }
+  }
+  if (payload?.retryAfter != null && payload.retryAfter !== "") {
+    const seconds = Number(payload.retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0) delays.push(seconds * 1000);
+  }
+  return delays.length ? Math.max(1000, ...delays) : 60000;
+}
+
+function kazuIsRateLimited(result) {
+  const payload = result?.payload;
+  return Number(result?.status) === 429 || payload?.code === "RATE_LIMITED" ||
+    Number(payload?.status) === 429 ||
+    [payload?.error, payload?.message, payload?.reason, typeof payload === "string" ? payload : null]
+      .some(value => typeof value === "string" && /\bstatus\s*[:=]?\s*429\b/i.test(value));
+}
+
+function kazuRateLimitError(result, url) {
+  const error = new SiaTubeApiError("アクセスが集中しています（HTTP 429）", {
+    code: "RATE_LIMITED", status: 429, url,
+    payload: redactGuardPayload(result?.payload), retryable: true,
+  });
+  error.retryAfterMs = result?.retryAfterMs ?? kazuRetryAfterMs(result?.retryAfterHeader, result?.payload);
+  return error;
+}
+
+function kazuRememberRateLimit(error) {
+  if (error?.status !== 429) return;
+  error.retryAfterMs ??= kazuRetryAfterMs(null, error.payload);
+  kazuRateLimitUntil = Math.max(kazuRateLimitUntil, Date.now() + error.retryAfterMs);
+}
+
+export function __resetApiRateLimitForTests() { kazuRateLimitUntil = 0; }
+
 export async function getJson(path, options = {}) {
   const {
     query = {},
@@ -411,6 +464,11 @@ export async function getJson(path, options = {}) {
 
   if (signal?.aborted) {
     throw finalizeRequestError(abortError(signal, safeUrl), proxyUrl, proxyTransport);
+  }
+
+  const remaining = kazuRateLimitUntil - Date.now();
+  if (remaining > 0) {
+    throw kazuRateLimitError({ retryAfterMs: remaining }, safeUrl);
   }
 
   let lastError = null;
@@ -444,6 +502,7 @@ export async function getJson(path, options = {}) {
         send,
         signal: controller.signal,
       });
+      if (response.status === 429) throw kazuRateLimitError(response, safeUrl);
       const result = validatePayload(response.payload, response, safeUrl);
       if (proxyUrl) {
         recordRequestProxyLoadSuccess(proxyUrl, { transport: proxyTransport });
@@ -483,11 +542,11 @@ export async function getJson(path, options = {}) {
     }
 
     if (!lastError.retryable || attempt >= retries) {
+      kazuRememberRateLimit(lastError);
       throw finalizeRequestError(lastError, proxyUrl, proxyTransport);
     }
-    const retryAfter = Number(lastError.payload?.retryAfter);
-    const retryDelay = lastError.status === 429 && Number.isFinite(retryAfter) && retryAfter >= 0
-      ? retryAfter * 1_000 + Math.floor(Math.random() * 251)
+    const retryDelay = lastError.status === 429
+      ? (lastError.retryAfterMs ?? kazuRetryAfterMs(null, lastError.payload)) + Math.floor(Math.random() * 251)
       : RETRY_DELAY_MS * (attempt + 1);
     try {
       await delay(retryDelay, signal);
@@ -513,47 +572,20 @@ async function getThumbnailJson(path, options = {}, videoId = "") {
   const { signal } = options;
   if (signal?.aborted) throw abortError(signal);
 
-  // The interactive search can display the lightweight result before loading
-  // embedded thumbnails. All requests retain the existing API/authentication.
+  // Restore the embedded image response used before the URL-only regression.
+  // Keep a single request on the existing authenticated endpoint; do not
+  // retry the search or change routes if the request fails.
   if (preferEmbeddedThumbnails && path === "/api/search") {
     const configured = Number(options.timeout);
-    const request = (img) => getJson(path, {
+    const payload = await getJson(path, {
       ...options,
       timeout: configured > 0 ? Math.min(configured, 30000) : 30000,
       respectDisabledTimeouts: false,
       retries: 0,
-      query: { ...options.query, img },
+      query: { ...options.query, img: "txt" },
     });
-    if (typeof options.onPreview !== "function") {
-      const payload = await request("txt");
-      if (signal?.aborted) throw abortError(signal);
-      return normalizeThumbnailPayload(payload, { mode: "txt", videoId });
-    }
-    const raw = await request("youtube");
     if (signal?.aborted) throw abortError(signal);
-    const preview = normalizeThumbnailPayload(raw, { mode: "youtube", videoId });
-    const current = () => !signal?.aborted &&
-      (typeof options.isCurrent !== "function" || options.isCurrent());
-    if (!current() || !Array.isArray(raw?.items) || !raw.items.length) return preview;
-    options.onPreview(preview);
-    try {
-      if (!current()) return preview;
-      const mode = await selectThumbnailMode({ signal });
-      if (!current()) return preview;
-      if (mode === "youtube") return preview;
-      if (mode === "url" && await isThumbnailProxyAvailable({ signal })) {
-        return current() ? normalizeThumbnailPayload(raw, { mode: "url", videoId }) : preview;
-      }
-      if (!current()) return preview;
-      const embedded = await request("txt");
-      if (signal?.aborted) throw abortError(signal);
-      if (!current() || !Array.isArray(embedded?.items) || !embedded.items.length) return preview;
-      return normalizeThumbnailPayload(embedded, { mode: "txt", videoId });
-    } catch (error) {
-      if (signal?.aborted) throw abortError(signal);
-      // Thumbnail delivery failure must not discard an already usable result.
-      return preview;
-    }
+    return normalizeThumbnailPayload(payload, { mode: "txt", videoId });
   }
 
   let mode;
@@ -602,8 +634,6 @@ export function search(input, options = {}) {
 
   return getThumbnailJson("/api/search", {
     ...mergedOptions,
-    onPreview: options.onPreview,
-    isCurrent: options.isCurrent,
     query: {
       q: q || undefined,
       token: token || undefined,
@@ -616,6 +646,7 @@ export function suggest(keyword, options = {}) {
   const value = requireString(keyword, "keyword");
   return getJson("/api/suggest/", {
     ...requestOptions(options),
+    retries: options.retries ?? 0,
     query: { keyword: value },
   });
 }

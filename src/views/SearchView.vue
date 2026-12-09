@@ -49,6 +49,10 @@ import { search as searchSiaTube } from "@/services/api/siatubeApi.js";
 import { normalizeSearchItems } from "@/services/api/siatubeAdapters.js";
 
 function searchErrorMessage(error, fallback) {
+  if (error?.status === 429) {
+    const seconds = Math.max(1, Math.ceil((error.retryAfterMs ?? 60000) / 1000));
+    return "アクセスが集中しています。約" + seconds + "秒後に再試行してください。（HTTP 429）";
+  }
   if (error?.connectionFailure) return error.message;
   if (error?.code === "TIMEOUT") return fallback + "（タイムアウト）";
   if (Number.isInteger(error?.status) && error.status >= 400 && error.status <= 599) {
@@ -131,36 +135,15 @@ export default {
 
       try {
         const started = performance.now();
-        let previewShown = false;
-        let previewToken = null;
-        const isCurrent = () => sequence === this.searchSequence;
-        const onPreview = (preview) => {
-          if (!isCurrent()) return;
-          const received = performance.now();
-          const incoming = normalizeSearchItems(preview?.items);
-          if (!incoming.length) return;
-          previewShown = true;
-          previewToken = preview?.continuationToken || null;
-          this.videos = incoming;
-          this.searchTiming = {
-            request: ((received - started) / 1000).toFixed(2),
-            prepare: ((performance.now() - received) / 1000).toFixed(2),
-          };
-          this.loading = false;
-          this.retrying = false;
-        };
-        const data = await searchSiaTube({ query: token ? "" : q, token },
-          append ? {} : { onPreview, isCurrent });
-        if (!isCurrent()) return;
+        const data = await searchSiaTube({ query: token ? "" : q, token });
+        if (sequence !== this.searchSequence) return;
 
         const received = performance.now();
         const incoming = normalizeSearchItems(data?.items);
-        if (!previewShown) {
-          this.searchTiming = {
-            request: ((received - started) / 1000).toFixed(2),
-            prepare: ((performance.now() - received) / 1000).toFixed(2),
-          };
-        }
+        this.searchTiming = {
+          request: ((received - started) / 1000).toFixed(2),
+          prepare: ((performance.now() - received) / 1000).toFixed(2),
+        };
         if (append) {
           const seen = new Set(
             this.videos.map((item) => `${item.type}:${item.id}:${item.playlistId || ""}`)
@@ -173,15 +156,10 @@ export default {
               return true;
             })
           );
-        } else if (previewShown) {
-          // Keep the visible list in the original order while updating its images.
-          const key = (item) => JSON.stringify([item.type, item.id, item.playlistId || ""]);
-          const updates = new Map(incoming.map(item => [key(item), item]));
-          this.videos = this.videos.map(item => updates.get(key(item)) || item);
         } else {
           this.videos = incoming;
         }
-        this.continuationToken = previewShown ? previewToken : (data?.continuationToken || null);
+        this.continuationToken = data?.continuationToken || null;
       } catch (e) {
         if (sequence !== this.searchSequence) return;
         console.warn("fetchSearchResults error:", e);
