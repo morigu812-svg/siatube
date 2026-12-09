@@ -241,3 +241,163 @@ html body .kazu-ordered-channel-placeholder {
   display:block;width:110px;height:110px;flex:0 0 110px;
   border-radius:50%;background:rgba(210,235,255,.10);
 }
+
+
+/* Liquid Glass 2: a single floating tab bar for every viewport.
+   Keep route handling, search, media, and the existing modal state untouched. */
+html:root,html:root.dark-mode {
+  --kg-surface:rgba(8,29,65,.16);
+  --kg-panel:rgba(10,31,67,.68);
+  --kg-border:rgba(225,244,255,.30);
+  --kg-dock-height:72px;
+  --kg-dock-gap:12px;
+  --kg-dock-clearance:calc(var(--kg-dock-height) + var(--kg-dock-gap) * 2 + env(safe-area-inset-bottom,0px));
+  --kg-header-height:54px;
+  --kg-tab-spring:cubic-bezier(.22,1.42,.36,1);
+}
+html body::before {
+  background-image:linear-gradient(rgba(7,23,41,.31),rgba(7,23,41,.31)),var(--kg-wallpaper);
+}
+html body #app {
+  padding-top:var(--kg-header-height)!important;
+  padding-bottom:var(--kg-dock-clearance)!important;
+  box-sizing:border-box;
+}
+html body #app .app-content {
+  margin-left:0!important;margin-right:0!important;
+  min-height:calc(100vh - var(--kg-header-height) - var(--kg-dock-clearance));
+  min-height:calc(100dvh - var(--kg-header-height) - var(--kg-dock-clearance));
+  transition:none;
+}
+html body #app .header-wrapper {
+  background:rgba(12,35,70,.35)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(145%);
+  backdrop-filter:blur(16px) saturate(145%);
+}
+html body #app .toggle-sidebar-button {display:none!important;}
+html body #app .header-search {margin-inline:auto;min-width:0;}
+html body #app .search-input {background:rgba(6,22,49,.18)!important;}
+html body #app .search-button {background:rgba(210,236,255,.13)!important;}
+html body #app :is(.sidebar,.sidebar.compact-mode,.sidebar.hidden-mode,.sidebar.hidden-mode.is-open,.sidebar.watch-sidebar) {
+  position:fixed!important;display:block!important;box-sizing:border-box;
+  top:auto!important;left:0!important;right:0!important;
+  bottom:calc(var(--kg-dock-gap) + env(safe-area-inset-bottom,0px))!important;
+  width:min(570px,calc(100% - 24px))!important;
+  height:var(--kg-dock-height)!important;max-height:none!important;
+  margin:0 auto!important;padding:6px!important;
+  overflow:hidden!important;overscroll-behavior:contain;
+  border:1px solid rgba(224,244,255,.40)!important;border-radius:36px!important;
+  background:linear-gradient(160deg,rgba(230,247,255,.13),rgba(198,231,255,.035) 58%),rgba(9,30,66,.29)!important;
+  box-shadow:0 8px 30px #02142f40,inset 0 1px 1px #ffffff55,inset 0 -1px 1px #d5edff22!important;
+  -webkit-backdrop-filter:blur(18px) saturate(155%) brightness(1.06)!important;
+  backdrop-filter:blur(18px) saturate(155%) brightness(1.06)!important;
+  touch-action:manipulation;z-index:1200!important;transition:none!important;
+}
+html body #app .sidebar .sidebar-nav {
+  position:relative;isolation:isolate;
+  display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));
+  flex-direction:row!important;
+  width:100%;height:100%;min-width:0;
+  padding:0!important;margin:0;gap:0;overflow:visible!important;
+}
+html body #app .sidebar :is(.sidebar-item,.sidebar-item.sidebar-button) {
+  position:relative;z-index:1;display:flex!important;
+  flex-direction:column!important;align-items:center;justify-content:center;
+  width:100%!important;height:100%;min-height:0!important;min-width:0;
+  margin:0!important;padding:4px 2px!important;gap:3px;
+  border:0!important;border-radius:30px!important;
+  color:var(--text-primary)!important;background:transparent!important;box-shadow:none!important;
+  font:inherit;text-align:center;
+  transition:transform 360ms var(--kg-tab-spring),color 160ms ease!important;
+}
+html body #app .sidebar .sidebar-item.active {
+  background:rgba(214,238,255,.22)!important;color:#f6fbff!important;
+}
+html body #app .sidebar .sidebar-icon {margin:0!important;flex-shrink:0;transition:transform 360ms var(--kg-tab-spring);}
+html body #app .sidebar .sidebar-label {
+  display:block!important;width:100%;max-width:100%!important;min-width:0;
+  font-size:clamp(10px,1.8vw,12px)!important;
+  line-height:1.2!important;text-align:center;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #06193488;
+}
+html body #app .sidebar .sidebar-item:active {transform:scale(.91);transition:transform 95ms ease-out!important;}
+html body #app .sidebar .sidebar-item:active .sidebar-icon {transform:scale(1.13);}
+html body #app .sidebar .sidebar-item:focus-visible {outline:2px solid #d3edff;outline-offset:-3px;}
+@media (hover:hover) and (pointer:fine) {
+  html body #app .sidebar .sidebar-item:not(.active):hover .sidebar-icon {transform:translateY(-2px) scale(1.06);}
+}
+
+/* One moving lens, not five independently animated glass surfaces.
+   :has() uses the existing active route classes; older browsers retain a
+   conventional selected-tab background without requiring any JavaScript. */
+@supports selector(.sidebar-nav:has(.sidebar-item.active)) {
+  html body #app .sidebar .sidebar-nav {--kg-tab-index:0;--kg-tab-visible:0;--kg-tab-x:1;--kg-tab-y:1;}
+  html body #app .sidebar .sidebar-nav:has(.sidebar-item:nth-child(1).active) {--kg-tab-index:0;--kg-tab-visible:1;}
+  html body #app .sidebar .sidebar-nav:has(.sidebar-item:nth-child(2).active) {--kg-tab-index:1;--kg-tab-visible:1;}
+  html body #app .sidebar .sidebar-nav:has(.sidebar-item:nth-child(3).active) {--kg-tab-index:2;--kg-tab-visible:1;}
+  html body #app .sidebar .sidebar-nav:has(.sidebar-item:nth-child(4).active) {--kg-tab-index:3;--kg-tab-visible:1;}
+  html body #app .sidebar .sidebar-nav:has(.sidebar-item:nth-child(5).active),
+  html body.settings-modal-open #app .sidebar .sidebar-nav {--kg-tab-index:4;--kg-tab-visible:1;}
+  html body #app .sidebar .sidebar-nav:has(.sidebar-item:nth-child(1):active) {--kg-tab-index:0;--kg-tab-visible:1;--kg-tab-x:1.07;--kg-tab-y:.92;}
+  html body #app .sidebar .sidebar-nav:has(.sidebar-item:nth-child(2):active) {--kg-tab-index:1;--kg-tab-visible:1;--kg-tab-x:1.07;--kg-tab-y:.92;}
+  html body #app .sidebar .sidebar-nav:has(.sidebar-item:nth-child(3):active) {--kg-tab-index:2;--kg-tab-visible:1;--kg-tab-x:1.07;--kg-tab-y:.92;}
+  html body #app .sidebar .sidebar-nav:has(.sidebar-item:nth-child(4):active) {--kg-tab-index:3;--kg-tab-visible:1;--kg-tab-x:1.07;--kg-tab-y:.92;}
+  html body #app .sidebar .sidebar-nav:has(.sidebar-item:nth-child(5):active) {--kg-tab-index:4;--kg-tab-visible:1;--kg-tab-x:1.07;--kg-tab-y:.92;}
+  html body #app .sidebar .sidebar-nav::before {
+    content:"";position:absolute;z-index:0;pointer-events:none;
+    top:0;bottom:0;left:0;width:20%;box-sizing:border-box;border-radius:999px;
+    background:linear-gradient(155deg,rgba(247,253,255,.30),rgba(208,235,255,.12) 60%,rgba(228,246,255,.21));
+    border:1px solid rgba(232,249,255,.44);
+    box-shadow:0 3px 12px #00163030,inset 0 1px 2px #ffffff66,inset 0 -1px 1px #ffffff33;
+    opacity:var(--kg-tab-visible);
+    transform:translateX(calc(var(--kg-tab-index) * 100%)) scale(var(--kg-tab-x),var(--kg-tab-y));
+    transition:transform 440ms var(--kg-tab-spring),opacity 150ms ease;
+  }
+  html body #app .sidebar .sidebar-item.active {background:transparent!important;}
+}
+/* Settings is a floating glass sheet above the tab bar. The existing modal
+   overlay still captures outside clicks; the dock remains visible underneath. */
+html body #app .settings-modal-overlay {inset:0!important;background:rgba(2,10,28,.27)!important;}
+html body #app .settings-modal {
+  box-sizing:border-box;top:auto!important;left:0!important;right:0!important;
+  bottom:var(--kg-dock-clearance)!important;
+  width:min(520px,calc(100% - 24px))!important;max-width:none!important;
+  height:min(700px,calc(100vh - var(--kg-header-height) - var(--kg-dock-clearance) - 12px));
+  height:min(700px,calc(100dvh - var(--kg-header-height) - var(--kg-dock-clearance) - 12px));
+  margin:0 auto!important;padding-bottom:0!important;
+  background:rgba(10,31,67,.68)!important;border-radius:28px!important;
+  -webkit-backdrop-filter:blur(20px) saturate(145%);
+  backdrop-filter:blur(20px) saturate(145%);
+  animation:kg-glass-sheet-in 400ms var(--kg-tab-spring) both!important;
+}
+html body #app .settings-modal-content {min-height:0;overscroll-behavior:contain;}
+@keyframes kg-glass-sheet-in {
+  from {opacity:0;transform:translateY(18px) scale(.96);}
+  to {opacity:1;transform:translateY(0) scale(1);}
+}
+html body #app .watch-footer {background:var(--kg-surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-radius:20px;}
+html body #app .autoplay-notification {bottom:var(--kg-dock-clearance)!important;}
+@media(max-width:789px) {
+  html:root,html:root.dark-mode {--kg-header-height:64px;--kg-dock-gap:9px;--kg-dock-height:68px;}
+}
+@media(max-height:440px) and (orientation:landscape) {
+  html:root,html:root.dark-mode {--kg-dock-height:54px;--kg-dock-gap:5px;}
+  html body #app .sidebar .sidebar-item {gap:1px;}
+  html body #app .sidebar .sidebar-icon svg {height:20px;width:20px;}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  html body #app :is(.sidebar,.header-wrapper,.settings-modal) {background:#173b70!important;}
+}
+@media(prefers-reduced-motion:reduce) {
+  html body #app .sidebar .sidebar-nav::before,
+  html body #app .sidebar .sidebar-item,
+  html body #app .sidebar .sidebar-icon {transition:none!important;}
+  html body #app .sidebar .sidebar-item,
+  html body #app .sidebar .sidebar-icon {transform:none!important;}
+  html body #app .settings-modal {animation:none!important;}
+}
+@media(prefers-reduced-transparency:reduce) {
+  html body #app :is(.header-wrapper,.sidebar,.settings-modal) {background:#173b70!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;}
+  html body #app .sidebar .sidebar-nav::before {background:#416e9d;border-color:#85aaca;}
+  html body :is(.video-item,.content-card,.playlist-card,.video-description) {background:#214775!important;}
+}
