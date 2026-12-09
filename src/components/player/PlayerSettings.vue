@@ -1,9 +1,4 @@
 <template>
-  <div v-if="!isMobile" v-show="visible" class="settings-box"
-    @mouseenter="$emit('interaction')" @click.stop="$emit('interaction')">
-    <slot />
-  </div>
-  <template v-else>
     <button v-show="visible" type="button" class="player-settings-toggle" aria-label="再生設定を開く"
       aria-haspopup="dialog" :aria-expanded="isOpen" @click.stop="openSettings">
       <span aria-hidden="true"></span> 設定
@@ -16,7 +11,6 @@
       </header>
       <div class="player-settings-fields"><slot /></div>
     </dialog>
-  </template>
 </template>
 
 <script setup>
@@ -25,7 +19,6 @@ import { ref, onBeforeUnmount } from 'vue';
 defineProps({ visible: { type: Boolean, default: true } });
 const emit = defineEmits(['interaction']);
 const media = window.matchMedia('(max-width: 789px)');
-const isMobile = ref(media.matches);
 const isOpen = ref(false);
 const dialog = ref(null);
 
@@ -40,10 +33,9 @@ function closeOnBackdrop(event) {
   if (event.clientX < bounds.left || event.clientX > bounds.right ||
       event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.value.close();
 }
-function updateViewport(event) {
+function updateViewport() {
   dialog.value?.close();
   isOpen.value = false;
-  isMobile.value = event.matches;
 }
 media.addEventListener('change', updateViewport);
 onBeforeUnmount(() => {

@@ -6,7 +6,6 @@
   <div
     v-else-if="streamUrl"
     class="video-container"
-    @mouseenter="showSettingsBox"
   >
     <div ref="playerHostRef" class="player-host">
       <iframe
@@ -28,7 +27,7 @@
     >
       ミュートを解除する
     </div>
-    <PlayerSettings :visible="settingsVisible || capturePending" @interaction="showSettingsBox">
+    <PlayerSettings>
       <label>
         アンビエントライト:
         <input
@@ -120,14 +119,12 @@ const captureError = ref("");
 const captureSupported = ref(false);
 const captureReducedMotion = ref(false);
 const repeatEnabled = ref(false);
-const settingsVisible = ref(true);
 const showUnmutePrompt = ref(false);
 
 let player = null;
 let playerReady = false;
 let requestSequence = 0;
 let endedHandled = false;
-let settingsHideTimer = null;
 const repeatRestartTimers = new Set();
 const autoplayStartTimers = new Set();
 const USER_GESTURE_KEY = "yt_user_gesture_v1";
@@ -175,7 +172,6 @@ async function handleAmbientLightChange(event) {
     captureError.value = host && !captureReducedMotion.value
       ? "このブラウザではタブ共有による映像連動を利用できません。"
       : "プレイヤーを表示してから、もう一度オンにしてください。";
-    showSettingsBox();
     return;
   }
 
@@ -193,7 +189,6 @@ async function handleAmbientLightChange(event) {
         stopAmbientCapture();
         if (captureFailure?.code !== "EDUCATION_CAPTURE_ENDED") {
           captureError.value = captureFailure ? captureErrorMessage(captureFailure) : "";
-          if (captureError.value) showSettingsBox();
         }
       },
     });
@@ -209,7 +204,6 @@ async function handleAmbientLightChange(event) {
     if (sequence !== captureSequence || captureDisposed) return;
     stopAmbientCapture();
     captureError.value = captureErrorMessage(captureFailure);
-    showSettingsBox();
   }
 }
 
@@ -460,15 +454,6 @@ function handleAutoplaySettingChange(event) {
   autoplayEnabled.value = nextEnabled;
 }
 
-function showSettingsBox() {
-  settingsVisible.value = true;
-  if (settingsHideTimer !== null) window.clearTimeout(settingsHideTimer);
-  settingsHideTimer = window.setTimeout(() => {
-    settingsVisible.value = false;
-    settingsHideTimer = null;
-  }, 3000);
-}
-
 onMounted(() => {
   captureSupported.value = supportsEducationAmbientCapture();
   captureMotionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)") || null;
@@ -479,10 +464,6 @@ onMounted(() => {
   window.addEventListener(AMBIENT_LIGHT_SETTING_EVENT, handleCaptureSettingChange);
   window.addEventListener("storage", handleCaptureSettingChange);
   window.addEventListener(AUTOPLAY_SETTING_EVENT, handleAutoplaySettingChange);
-  window.addEventListener("mousemove", showSettingsBox);
-  window.addEventListener("click", showSettingsBox);
-  window.addEventListener("scroll", showSettingsBox);
-  showSettingsBox();
 });
 
 onBeforeUnmount(() => {
@@ -495,10 +476,6 @@ onBeforeUnmount(() => {
   else captureMotionQuery?.removeListener?.(syncCaptureMotionPreference);
   requestSequence += 1;
   window.removeEventListener(AUTOPLAY_SETTING_EVENT, handleAutoplaySettingChange);
-  window.removeEventListener("mousemove", showSettingsBox);
-  window.removeEventListener("click", showSettingsBox);
-  window.removeEventListener("scroll", showSettingsBox);
-  if (settingsHideTimer !== null) window.clearTimeout(settingsHideTimer);
   destroyPlayer();
 });
 

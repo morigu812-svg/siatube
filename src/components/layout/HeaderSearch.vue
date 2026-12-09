@@ -49,6 +49,9 @@
         type="text"
         v-model="query"
         @input="onInput"
+        @focus="showSearchHistory"
+        @click="showSearchHistory"
+        @keydown.esc.prevent="closeSearchSuggestions"
         @keydown.down.prevent="moveSelection(1)"
         @keydown.up.prevent="moveSelection(-1)"
         @keydown.enter.prevent="onEnter"
@@ -76,16 +79,17 @@
         />
       </button>
 
-      <ul v-if="suggestions.length" class="suggestions-list" role="listbox">
+      <ul v-if="suggestions.length" class="suggestions-list" role="listbox" :aria-label="historyMode ? '検索履歴' : '検索候補'">
         <li
           v-for="(item, index) in suggestions"
           :key="index"
           :class="{ selected: index === selectedIndex }"
-          @mousedown.prevent="onSuggestionClick(index)"
+          @mousedown.prevent
+          @click="onSuggestionClick(index)"
           role="option"
           :aria-selected="index === selectedIndex"
         >
-          {{ item }}
+          {{ historyMode ? "◷  " + item : item }}
         </li>
       </ul>
     </form>
@@ -125,6 +129,35 @@ const cancelSuggestions = () => {
   fetchController = null;
 };
 const searchFormRef = ref(null);
+const SEARCH_HISTORY_KEY = "kazu-search-history-v1";
+const SEARCH_HISTORY_LIMIT = 20;
+const searchHistory = ref(loadSearchHistory());
+const historyMode = ref(false);
+function loadSearchHistory() {
+  try {
+    const values = JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY) || "[]");
+    return Array.isArray(values)
+      ? [...new Set(values.filter(value => typeof value === "string" && value.trim()).map(value => value.trim()))].slice(0, SEARCH_HISTORY_LIMIT)
+      : [];
+  } catch { return []; }
+}
+function rememberSearch(keyword) {
+  searchHistory.value = [keyword, ...searchHistory.value.filter(value => value !== keyword)].slice(0, SEARCH_HISTORY_LIMIT);
+  try { localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(searchHistory.value)); } catch {}
+}
+function showSearchHistory() {
+  cancelSuggestions();
+  historyMode.value = true;
+  suggestions.value = [...searchHistory.value];
+  selectedIndex.value = -1;
+}
+function closeSearchSuggestions() {
+  cancelSuggestions();
+  historyMode.value = false;
+  suggestions.value = [];
+  selectedIndex.value = -1;
+}
+
 
 const displayMode = ref("device");
 const isDarkMode = ref(false);
@@ -151,9 +184,7 @@ const props = defineProps({ sidebarOpen: { type: Boolean, default: true } });
  */
 const onClickOutside = (event) => {
   if (searchFormRef.value && !searchFormRef.value.contains(event.target)) {
-    cancelSuggestions();
-    suggestions.value = [];
-    selectedIndex.value = -1;
+    closeSearchSuggestions();
   }
 };
 onMounted(() => {
@@ -202,11 +233,9 @@ onBeforeUnmount(() => {
  * 最後の入力から2秒後に検索候補を取得
  */
 const onInput = () => {
-  cancelSuggestions();
-  suggestions.value = [];
-  selectedIndex.value = -1;
+  closeSearchSuggestions();
   const keyword = query.value.trim();
-  if (!keyword) return;
+  if (!keyword) { showSearchHistory(); return; }
 
   suggestionTimer = setTimeout(async () => {
     suggestionTimer = null;
@@ -256,8 +285,8 @@ const submitSearch = () => {
   cancelSuggestions();
   const trimmed = query.value.trim();
   if (!trimmed) return;
-  suggestions.value = [];
-  selectedIndex.value = -1;
+  rememberSearch(trimmed);
+  closeSearchSuggestions();
   emit("search", trimmed);
 };
 
@@ -265,10 +294,8 @@ const submitSearch = () => {
  * クリアボタン
  */
 const clearQuery = () => {
-  cancelSuggestions();
   query.value = "";
-  suggestions.value = [];
-  selectedIndex.value = -1;
+  showSearchHistory();
 };
 
 // ダークモード状態の監視

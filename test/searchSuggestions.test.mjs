@@ -9,9 +9,11 @@ const script = component.split("<script setup>")[1].split("</script>")[0];
 function setup(t) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const requests = [];
+  const storage = new Map();
   let unmount;
   const context = vm.createContext({
     ref: (value) => ({ value }),
+    localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key,value) => storage.set(key,value) },
     defineEmits: () => () => {},
     defineProps: () => ({}),
     onMounted() {},
@@ -26,9 +28,9 @@ function setup(t) {
     },
   });
   vm.runInContext(script.slice(script.indexOf("const emit =")) + `
-    globalThis.search = { query, suggestions, onInput, clearQuery, submitSearch, onClickOutside, searchFormRef };
+    globalThis.search = { query, suggestions, onInput, clearQuery, submitSearch, onClickOutside, searchFormRef, showSearchHistory, closeSearchSuggestions, onSuggestionClick };
   `, context);
-  return { ...context.search, requests, unmount };
+  return { ...context.search, requests, unmount, storage };
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -83,3 +85,26 @@ for (const action of ["clearQuery", "submitSearch", "unmount", "outside", "empty
     assert.equal(search.requests.length, 0);
   });
 }
+
+test("search field opens local, newest-first search history and selecting an entry searches again", (t) => {
+  const search = setup(t);
+  for (const keyword of ["猫", "音楽", "猫"]) {
+    search.query.value = keyword;
+    search.submitSearch();
+  }
+  search.showSearchHistory();
+  assert.deepEqual(Array.from(search.suggestions.value), ["猫", "音楽"]);
+  search.onSuggestionClick(1);
+  assert.equal(search.query.value, "音楽");
+  search.showSearchHistory();
+  assert.deepEqual(Array.from(search.suggestions.value), ["音楽", "猫"]);
+  assert.deepEqual(JSON.parse(search.storage.get("kazu-search-history-v1")), ["音楽", "猫"]);
+  search.closeSearchSuggestions();
+  assert.equal(search.suggestions.value.length, 0);
+  assert.equal(search.requests.length, 0);
+});
+test("history opens from touch and keyboard focus", () => {
+  assert.match(component, /@focus="showSearchHistory"/);
+  assert.match(component, /@click="showSearchHistory"/);
+  assert.match(component, /@click="onSuggestionClick\(index\)"/);
+});
