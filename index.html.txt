@@ -75,8 +75,8 @@ RESULTING FROM THE USE OF THIS SOFTWARE.
         }
       }
     </script>
-    <script type="module" crossorigin src="./assets/index-v2215-9861e6c1f39e.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-liquid-glass-eb2b39c4f859.css">
+    <script type="module" crossorigin src="./assets/index-v2216-6ccf000dc5d3.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-ordered-thumbs-b85509396c08.css">
   </head>
 
   <body>

@@ -14,8 +14,10 @@
     <!-- 成功時の動画リスト -->
     <VideoList
       v-if="!loading && !error && videos.length"
+      :key="searchSequence"
       :videos="videos"
       :title="`検索結果: ${query}`"
+      sequential-thumbnails
     />
 
     <KazuSkeleton v-if="loadingMore && !loading && !error" variant="grid" :count="3" label="検索結果をさらに読み込んでいます" />

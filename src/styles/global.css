@@ -234,3 +234,10 @@ html body :is(.loading-shell .skeleton,.watch-loading-state .watch-skeleton,.loa
 html body .player-loading {background:#13294a!important;}
 html body .kazu-player-placeholder {background:#1d365c;border-radius:14px;}
 html body :is(.kazu-player-track,.kazu-player-controls .kazu-skeleton-shape,.kazu-inline-skeleton) {background:#405d83;}
+
+/* Search thumbnails are assigned only in result order; text never waits on images. */
+html body .kazu-ordered-thumbnail-pending {visibility:hidden;}
+html body .kazu-ordered-channel-placeholder {
+  display:block;width:110px;height:110px;flex:0 0 110px;
+  border-radius:50%;background:rgba(210,235,255,.10);
+}

@@ -2,7 +2,7 @@
   <section>
     <h2 style="margin-inline-start: 7px; color: var(--text-primary);">{{ title }}</h2>
     <ul class="video-list">
-      <li v-for="video in videos" :key="`${video.type}:${video.id}:${video.playlistId || ''}`" class="video-item">
+      <li v-for="(video, index) in videos" :key="`${video.type}:${video.id}:${video.playlistId || ''}`" class="video-item">
         <!-- 動画 -->
         <template v-if="video.type !== 'channel'">
           <router-link :to="videoRoute(video)" class="thumbnail-link">
@@ -11,9 +11,12 @@
               :data-duration="formatDuration(video.duration)"
             >
               <img
-                :src="video.thumbnails?.medium?.url || video.thumbnails?.standard?.url || getPrimaryThumbnail(video.id)"
+                v-if="canLoadThumbnail(index)"
+                :src="thumbnailSource(video)"
                 :alt="video.title"
-                @error="onImageError($event, video.id)"
+                :class="{ 'kazu-ordered-thumbnail-pending': thumbnailPending(index) }"
+                @load="finishThumbnail(index, true)"
+                @error="onOrderedThumbnailError($event, video, index)"
               />
 
             </div>
@@ -55,11 +58,15 @@
           <router-link :to="`/channel/${video.id}`" class="thumbnail-link">
             <div class="channel-thumbnail-wrapper">
               <img
-                :src="video.channelIcon || video.icon"
+                v-if="canLoadThumbnail(index)"
+                :src="thumbnailSource(video)"
                 :alt="video.channel || video.name + 'のアイコン'"
                 class="channel-icon-large"
-                @error="onChannelIconError"
+                :class="{ 'kazu-ordered-thumbnail-pending': thumbnailPending(index) }"
+                @load="finishThumbnail(index, true)"
+                @error="onOrderedThumbnailError($event, video, index)"
               />
+              <span v-else class="kazu-ordered-channel-placeholder" aria-hidden="true"></span>
             </div>
           </router-link>
 
@@ -99,8 +106,95 @@ export default {
       type: String,
       default: "動画リスト",
     },
+    sequentialThumbnails: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  data() {
+    return {
+      thumbnailCursor: -1,
+      thumbnailFinished: 0,
+      thumbnailFailed: [],
+      thumbnailFrame: null,
+      thumbnailTimer: null,
+    };
+  },
+  watch: {
+    "videos.length"() { this.scheduleNextThumbnail(); },
+  },
+  mounted() { this.scheduleNextThumbnail(); },
+  beforeUnmount() {
+    if (this.thumbnailFrame !== null) cancelAnimationFrame(this.thumbnailFrame);
+    clearTimeout(this.thumbnailTimer);
+    this.thumbnailFrame = null;
+    this.thumbnailTimer = null;
+    this.thumbnailCursor = -1;
   },
   methods: {
+    thumbnailSource(video) {
+      return video.type === "channel" ? (video.channelIcon || video.icon || "")
+        : (video.thumbnails?.medium?.url || video.thumbnails?.standard?.url || this.getPrimaryThumbnail(video.id));
+    },
+    canLoadThumbnail(index) {
+      return !this.sequentialThumbnails ||
+        (!this.thumbnailFailed.includes(index) &&
+          (index < this.thumbnailFinished || index === this.thumbnailCursor));
+    },
+    thumbnailPending(index) {
+      return this.sequentialThumbnails && index === this.thumbnailCursor;
+    },
+    scheduleNextThumbnail() {
+      if (!this.sequentialThumbnails || this.thumbnailCursor !== -1 ||
+          this.thumbnailFrame !== null || this.thumbnailFinished >= this.videos.length) return;
+      // Vue mounts the text cards first. Give the browser a paint opportunity
+      // before assigning the next image src, including embedded data URLs.
+      this.thumbnailFrame = requestAnimationFrame(() => {
+        this.thumbnailFrame = requestAnimationFrame(() => {
+          this.thumbnailFrame = null;
+          this.startNextThumbnail();
+        });
+      });
+    },
+    startNextThumbnail() {
+      if (!this.sequentialThumbnails || this.thumbnailCursor !== -1 ||
+          this.thumbnailFinished >= this.videos.length) return;
+      const index = this.thumbnailFinished;
+      this.thumbnailCursor = index;
+      if (!this.thumbnailSource(this.videos[index])) {
+        this.finishThumbnail(index, false);
+        return;
+      }
+      // A missing load/error event must never block all following results.
+      this.thumbnailTimer = setTimeout(() => this.finishThumbnail(index, false), 8000);
+    },
+    finishThumbnail(index, success) {
+      if (!this.sequentialThumbnails || index !== this.thumbnailCursor) return;
+      clearTimeout(this.thumbnailTimer);
+      this.thumbnailTimer = null;
+      if (!success) this.thumbnailFailed.push(index);
+      this.thumbnailFinished = index + 1;
+      this.thumbnailCursor = -1;
+      this.scheduleNextThumbnail();
+    },
+    onOrderedThumbnailError(event, video, index) {
+      if (!this.sequentialThumbnails) {
+        if (video.type === "channel") this.onChannelIconError(event);
+        else this.onImageError(event, video.id);
+        return;
+      }
+      if (index !== this.thumbnailCursor) return;
+      const image = event.target;
+      if (video.type !== "channel" && !image.dataset.error) {
+        const fallback = this.getPrimaryThumbnail(video.id);
+        if (fallback && fallback !== image.getAttribute("src")) {
+          image.dataset.error = "true";
+          image.src = fallback;
+          return;
+        }
+      }
+      this.finishThumbnail(index, false);
+    },
     formatDuration,
     formatPublishedAt,
     formatViewCount,
