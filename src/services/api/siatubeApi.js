@@ -302,7 +302,7 @@ export function normalizeKazuProxyResponse(result, proxyUsed) {
   if (envelope && typeof envelope === "object" &&
       typeof envelope.ok === "boolean" &&
       Number.isInteger(envelopeStatus) && envelopeStatus >= 100 && envelopeStatus <= 599 &&
-      (Object.hasOwn(envelope, "data") || !envelope.ok)) {
+      (Object.prototype.hasOwnProperty.call(envelope, "data") || !envelope.ok)) {
     normalized.status = envelopeStatus;
     normalized.ok = envelope.ok && envelopeStatus >= 200 && envelopeStatus < 300;
     normalized.payload = envelope.data ?? {

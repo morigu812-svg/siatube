@@ -2,7 +2,7 @@
   <div style="position:relative;aspect-ratio:16/9;background:#000;color:#fff;display:grid;place-items:center;overflow:hidden">
     <PlayerLoading v-if="state.phase === 'request'">
       <span style="position:relative;z-index:2;color:#fff;font-size:15px;font-weight:600;text-align:center">MP4（{{ quality === "auto" ? "自動" : quality }}）配信URLを取得中… {{ state.elapsed }}秒</span>
-      <small style="color:#fff;text-align:center">サーバーの応答待ち・v2.2.40</small>
+      <small style="color:#fff;text-align:center">サーバーの応答待ち・v2.2.41</small>
       <button type="button" style="pointer-events:auto;border:1px solid #ffffff70;background:#fff;color:#111;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer" @click="retry">取得し直す</button>
     </PlayerLoading>
     <div v-else-if="state.phase === 'error'" role="alert" style="padding:16px;text-align:center">
@@ -33,6 +33,7 @@
 
 <script setup>
 import { ref, watch } from "vue";
+import { kazuReportError } from "@/services/diagnostics/errorReporter.js";
 import { getMp4BufferedPercent } from "@/utils/player/mp4BufferProgress.js";
 import { createMp4PlaybackSession } from "@/utils/player/mp4PlaybackSession.js";
 import PlayerLoading from "./PlayerLoading.vue";
@@ -55,6 +56,7 @@ const quality = ref(loadMp4Quality());
 const session = createMp4PlaybackSession({
   fetchStream: (id, options) => getJson("/api/stream/" + encodeURIComponent(id), options),
   selectCandidates: selectMp4PlaybackCandidates,
+  onFailure: error => kazuReportError(error, {operation:"media", page:"watch"}),
   onChange: next => {
     if (next.key !== state.value.key || !next.src) disposePair();
     state.value = next;
@@ -128,7 +130,7 @@ function mediaStalled(event) {
 function mediaPaused(event) {
   if (current(event) && event.currentTarget.readyState >= 2) send("pause",event);
 }
-function mediaError(event) { send("error",event); }
+function mediaError(event) { if (!current(event) || state.value.audioSrc) return; const code = Number(event.currentTarget?.error?.code); if (code === 1) return; send(({2:"media-network",3:"media-decode",4:"media-unsupported"})[code] || "error",event); }
 function playNow() {
   const element = player.value, key = state.value.key;
   if (!element || !state.value.src) return;

@@ -356,9 +356,15 @@ function normalizeJsonpResponse(result) {
     if (
       typeof result.ok !== "boolean" ||
       !Number.isFinite(status) ||
-      (result.ok && !Object.prototype.hasOwnProperty.call(result, "data"))
+      (result.ok && !Object.prototype.hasOwnProperty.call(result, "data") &&
+        !(status >= 200 && status < 300 && result.streams && typeof result.streams === "object"))
     ) {
       throw jsonpError("Proxy returned an invalid JSONP response", "INVALID_JSON");
+    }
+    if (result.ok && status >= 200 && status < 300 &&
+        !Object.prototype.hasOwnProperty.call(result, "data") && result.streams &&
+        typeof result.streams === "object") {
+      return { ok: true, status, data: result };
     }
     return { ...result, status };
   }

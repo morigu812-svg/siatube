@@ -1,5 +1,5 @@
 export function createMp4PlaybackSession({
-  fetchStream, selectCandidates, onChange = () => {}, now = Date.now,
+  fetchStream, selectCandidates, onChange = () => {}, onFailure = () => {}, now = Date.now,
   makeController = () => new AbortController(),
   apiDeadline = 120000, mediaIdleDeadline = 30000, mediaTotalDeadline = 120000,
 }) {
@@ -14,9 +14,10 @@ export function createMp4PlaybackSession({
     active = null;
     previous?.controller.abort();
   }
-  function fail(message) {
+  function fail(message, code = "MEDIA_ERROR") {
     cancel();
     set({phase:"error", src:"", audioSrc:"", error:message});
+    try { onFailure({code}); } catch {}
   }
   function choose(index, reason = "") {
     if (!active) return;
@@ -47,12 +48,12 @@ export function createMp4PlaybackSession({
         if (seen.has(key)) return false;
         seen.add(key);return true;
       }).map(item => ({url:item.url,audioUrl:item.audioUrl || ""}));
-      if (!ctx.urls.length) { fail(quality === "auto" ? "720pの映像・音声、または音声付き360p MP4が提供されていません。" : quality === "720p" ? "720pの音声付きMP4、または同期再生に必要な映像・音声が提供されていません。設定で画質を変更してください。" : "360pの音声付きMP4が提供されていません。設定で画質を変更してください。"); return; }
+      if (!ctx.urls.length) { fail(quality === "auto" ? "720pの映像・音声、または音声付き360p MP4が提供されていません。" : quality === "720p" ? "720pの音声付きMP4、または同期再生に必要な映像・音声が提供されていません。設定で画質を変更してください。" : "360pの音声付きMP4が提供されていません。設定で画質を変更してください。", "UNAVAILABLE"); return; }
       choose(0);
     } catch (error) {
       if (active !== ctx) return;
       fail(error?.code === "TIMEOUT" ? "動画情報の取得がタイムアウトしました。再取得してください。"
-        : error?.message || "動画情報を取得できませんでした。");
+        : error?.message || "動画情報を取得できませんでした。", error?.code === "TIMEOUT" ? "TIMEOUT" : "API_ERROR");
     }
   }
   function tryNext(message) {
@@ -65,7 +66,7 @@ export function createMp4PlaybackSession({
     const t = now();
     if (state.phase === "request") {
       const elapsed = t - active.started;
-      if (elapsed >= apiDeadline) { fail("配信サーバーから動画情報が返りませんでした。再取得してください。"); return; }
+      if (elapsed >= apiDeadline) { fail("配信サーバーから動画情報が返りませんでした。再取得してください。", "TIMEOUT"); return; }
       set({elapsed:Math.floor(elapsed/1000)});
     } else if (state.phase === "media" || state.phase === "waiting") {
       const elapsed = t - active.mediaStart;
@@ -80,7 +81,7 @@ export function createMp4PlaybackSession({
     if (!active || !state.src || key !== state.key) return;
     const t = now();
     if (percent !== null && (state.percent === null || percent > state.percent)) active.lastProgress = t;
-    if (type === "error") { tryNext("MP4を再生できませんでした。再取得してください。"); return; }
+    if (type === "error" || type === "media-network" || type === "media-decode" || type === "media-unsupported") { const message = type === "media-network" ? "MP4の通信が中断されました。再取得してください。" : type === "media-decode" ? "MP4のデコードに失敗しました。" : type === "media-unsupported" ? "この端末でMP4の形式を再生できません。" : "MP4を再生できませんでした。再取得してください。"; tryNext(message); return; }
     if (type === "progress" || type === "metadata") active.lastProgress = t;
     if (type === "manual") { set({phase:"manual", percent}); return; }
     if (type === "play") {
