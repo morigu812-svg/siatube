@@ -1,4 +1,5 @@
 import { SIATUBE_API_ORIGIN } from "../../config/api.js";
+import { kazuReportApiError } from "../diagnostics/errorReporter.js";
 import { createKazuApiTraffic, kazuIsRateLimited, kazuMetadataCacheTtl, kazuRateMessage } from "./apiTrafficControl.js";
 import { guardedGet } from "../guard/guarded-request.js";
 import { redactGuardPayload, redactGuardUrl } from "../guard/guard-session.js";
@@ -391,7 +392,7 @@ function finalizeRequestError(error, proxyUrl, proxyTransport) {
     finalError.code="RATE_LIMITED";
     finalError.connectionFailure=false;
     finalError.message=kazuRateMessage(Math.ceil(kazuApiTraffic.remaining()/1000));
-    return finalError;
+    return kazuReportApiError(finalError, proxyUrl, proxyTransport);
   }
   // A generic access denial is not a challenge. Do not retry or switch routes.
   if (finalError.status === 401 || finalError.status === 403) {
@@ -404,7 +405,7 @@ function finalizeRequestError(error, proxyUrl, proxyTransport) {
         ? "接続先またはプロキシがアクセスを拒否しました（HTTP " + finalError.status + "）。利用権限・接続設定を確認してください。"
         : "配信元がアクセスを拒否しました（HTTP " + finalError.status + "）。利用権限を確認してください。";
     }
-    return finalError;
+    return kazuReportApiError(finalError, proxyUrl, proxyTransport);
   }
   finalError.connectionFailure = isRequestProxyLoadFailure(finalError);
 
@@ -425,7 +426,7 @@ function finalizeRequestError(error, proxyUrl, proxyTransport) {
       transport: proxyTransport,
     }).catch(() => {});
   }
-  return finalError;
+  return kazuReportApiError(finalError, proxyUrl, proxyTransport);
 }
 
 function delay(ms, signal) {

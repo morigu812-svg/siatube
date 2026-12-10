@@ -19,6 +19,7 @@
       <!-- コンテンツ -->
 
       <div class="settings-modal-content">
+        <section class="settings-section"><h3>エラー診断</h3><p style="font-size:.85rem;line-height:1.5">障害調査のため、エラー分類・HTTPステータス・画面の種類など匿名の診断情報を送信します。検索語、動画ID、認証情報は送信しません。</p><label><input type="checkbox" :checked="kazuDiagnosticsEnabled()" :disabled="!kazuDiagnosticsConfigured()" @change="kazuSetDiagnosticsEnabled($event.target.checked)" /> 匿名エラーログの送信</label><small v-if="!kazuDiagnosticsConfigured()" style="display:block">受信APIの設定待ち</small></section>
 
 
         <!-- リクエストプロキシ -->
@@ -307,6 +308,7 @@
 </template>
 
 <script setup>
+import { kazuDiagnosticsConfigured, kazuDiagnosticsEnabled, kazuSetDiagnosticsEnabled } from "@/services/diagnostics/errorReporter.js";
 import {
   ref,
   onMounted,
