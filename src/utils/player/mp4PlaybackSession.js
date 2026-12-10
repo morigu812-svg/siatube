@@ -21,7 +21,7 @@ export function createMp4PlaybackSession({
   function choose(index, reason = "") {
     if (!active) return;
     if (index >= active.urls.length) {
-      fail(reason || "360pのMP4を再生できませんでした。再取得してください。");
+      fail(reason || "MP4を再生できませんでした。再取得してください。");
       return;
     }
     active.mediaStart = active.lastProgress = now();
@@ -30,7 +30,7 @@ export function createMp4PlaybackSession({
     set({phase:"media", key:++sequence, src:active.urls[index], error:"", elapsed:0,
       percent:null, index:index+1, count:active.urls.length, hasPlayed:false});
   }
-  async function start(id) {
+  async function start(id, quality = "360p") {
     cancel();
     const ctx = {controller:makeController(), started:now(), urls:[], mediaStart:0, lastProgress:0, hasPlayed:false};
     active = ctx;
@@ -39,8 +39,8 @@ export function createMp4PlaybackSession({
       if (!/^[A-Za-z0-9_-]{11}$/.test(id || "")) throw new Error("動画IDが不正です。");
       const data = await fetchStream(id, {signal:ctx.controller.signal, timeout:apiDeadline, retries:0, cache:"no-store"});
       if (active !== ctx) return;
-      ctx.urls = [...new Set(selectCandidates(data).map(item => item.url).filter(Boolean))];
-      if (!ctx.urls.length) { fail("360pのMP4が提供されていません。"); return; }
+      ctx.urls = [...new Set(selectCandidates(data, quality).map(item => item.url).filter(Boolean))];
+      if (!ctx.urls.length) { fail(quality === "auto" ? "音声付き720p・360pのMP4が提供されていません。" : `${quality}の音声付きMP4が提供されていません。設定で画質を変更してください。`); return; }
       choose(0);
     } catch (error) {
       if (active !== ctx) return;
@@ -73,7 +73,7 @@ export function createMp4PlaybackSession({
     if (!active || !state.src || key !== state.key) return;
     const t = now();
     if (percent !== null && (state.percent === null || percent > state.percent)) active.lastProgress = t;
-    if (type === "error") { tryNext("360pのMP4を再生できませんでした。再取得してください。"); return; }
+    if (type === "error") { tryNext("MP4を再生できませんでした。再取得してください。"); return; }
     if (type === "progress" || type === "metadata") active.lastProgress = t;
     if (type === "manual") { set({phase:"manual", percent}); return; }
     if (type === "play") {

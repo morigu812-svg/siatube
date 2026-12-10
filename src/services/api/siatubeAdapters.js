@@ -419,14 +419,28 @@ export function normalizeDownloadStreams(data) {
   return { muxed, audio, video, hls };
 }
 
-export function selectMp4Download360Candidates(data) {
-  return normalizeDownloadStreams(data).muxed.filter((item) =>
+export function selectMp4DownloadCandidates(data, quality = "360p") {
+  const formats = normalizeDownloadStreams(data).muxed.filter((item) =>
     !item.isM3u8 && item.hasVideo && item.hasAudio &&
-    (Number(item.height) === 360 || /^360p$/i.test(String(item.formatNote || "").trim()) ||
-      /(?:x\s*360|^360p)$/i.test(String(item.resolution || "").trim())) &&
     (String(item.ext || "").toLowerCase() === "mp4" || /^video\/mp4(?:;|$)/i.test(item.mimeType || "")) &&
     /^https:\/\//i.test(item.url)
   );
+  function height(item) {
+    const n = Number(item.height);
+    if (Number.isFinite(n) && n > 0) return n;
+    for (const value of [item.resolution, item.formatNote]) {
+      const match = String(value || "").trim().match(/^(?:\d+\s*x\s*)?(\d+)(?:p)?$/i);
+      if (match) return Number(match[1]);
+    }
+    return 0;
+  }
+  const at = (n) => formats.filter(item => height(item) === n);
+  if (quality === "720p") return at(720);
+  if (quality === "auto") return [...at(720), ...at(360)];
+  return at(360);
+}
+export function selectMp4Download360Candidates(data) {
+  return selectMp4DownloadCandidates(data, "360p");
 }
 export function selectMp4Download360(data) {
   return selectMp4Download360Candidates(data)[0] || null;

@@ -153,8 +153,21 @@
               :checked="defaultPlaybackMode === 'mp4'"
               @change="handlePlaybackModeChange('mp4')"
             />
-            MP4モード（360p）</label
+            MP4モード</label
           >
+        </section>
+
+        <section class="settings-section">
+          <h3>MP4モードの画質</h3>
+          <label>
+            画質:
+            <select class="selector" :value="mp4Quality" @change="handleMp4QualityChange($event.target.value)">
+              <option value="360p">360p（速度優先）</option>
+              <option value="720p">720p（画質優先）</option>
+              <option value="auto">自動（720p優先）</option>
+            </select>
+          </label>
+          <small>音声付きMP4が対象。自動では720pが使えない場合に360pを試します。次の動画から適用されます。</small>
         </section>
 
         <!-- 優先画質 -->
@@ -322,6 +335,7 @@ import {
   loadPreferredQuality,
   savePreferredQuality,
 } from "@/services/storage/settingsManager.js";
+import { loadMp4Quality, saveMp4Quality } from "@/services/storage/mp4Quality.js";
 import {
   KAZU_DEFAULT_PROXY_URL,
   ensureRequestProxyHealth,
@@ -355,6 +369,8 @@ const shortVideoFilterMinutes = ref(4);
 const displayMode = ref("device");
 const disableTimeouts = ref(true);
 const preferredQuality = ref("auto");
+const mp4Quality = ref(loadMp4Quality());
+function handleMp4QualityChange(value) { mp4Quality.value = saveMp4Quality(value); }
 const requestProxyUrl = ref("");
 const requestProxyJsonpEnabled = ref(false);
 const requestProxyCheckStatus = ref("idle");

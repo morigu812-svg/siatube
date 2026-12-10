@@ -12,7 +12,7 @@
     <div v-if="isOpen" class="custom-dropdown-menu">
       <div class="custom-dropdown-item" @click.stop="select('1')">通常</div>
       <div class="custom-dropdown-item" @click.stop="select('2')" style="color: red;">再生できない場合こちら</div>
-      <div class="custom-dropdown-item" @click.stop="select('mp4')">MP4モード（360p）</div>
+      <div class="custom-dropdown-item" @click.stop="select('mp4')">MP4モード</div>
     </div>
   </div>
 </template>
@@ -30,7 +30,7 @@ export default {
       if (!this.resolvedStreamType) return "再生出来ない場合";
       if (this.resolvedStreamType === "1") return "ブロックされた場合はこちら";
       if (this.resolvedStreamType === "2") return "再生モード：タイプ２";
-      if (this.resolvedStreamType === "mp4") return "再生モード：MP4（360p）";
+      if (this.resolvedStreamType === "mp4") return "再生モード：MP4";
       return "再生出来ない場合";
     },
   },

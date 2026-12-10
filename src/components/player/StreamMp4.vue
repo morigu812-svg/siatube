@@ -1,8 +1,8 @@
 <template>
   <div style="position:relative;aspect-ratio:16/9;background:#000;color:#fff;display:grid;place-items:center;overflow:hidden">
     <PlayerLoading v-if="state.phase === 'request'">
-      <span style="position:relative;z-index:2;color:#fff;font-size:15px;font-weight:600;text-align:center">MP4（360p）配信URLを取得中… {{ state.elapsed }}秒</span>
-      <small style="color:#fff;text-align:center">サーバーの応答待ち・v2.2.29</small>
+      <span style="position:relative;z-index:2;color:#fff;font-size:15px;font-weight:600;text-align:center">MP4（{{ quality === "auto" ? "自動" : quality }}）配信URLを取得中… {{ state.elapsed }}秒</span>
+      <small style="color:#fff;text-align:center">サーバーの応答待ち・v2.2.30</small>
       <button type="button" style="pointer-events:auto;border:1px solid #ffffff70;background:#fff;color:#111;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer" @click="retry">取得し直す</button>
     </PlayerLoading>
     <div v-else-if="state.phase === 'error'" role="alert" style="padding:16px;text-align:center">
@@ -36,7 +36,8 @@ import { getMp4BufferedPercent } from "@/utils/player/mp4BufferProgress.js";
 import { createMp4PlaybackSession } from "@/utils/player/mp4PlaybackSession.js";
 import PlayerLoading from "./PlayerLoading.vue";
 import { getJson } from "@/services/api/siatubeApi.js";
-import { selectMp4Download360Candidates } from "@/services/api/siatubeAdapters.js";
+import { selectMp4DownloadCandidates } from "@/services/api/siatubeAdapters.js";
+import { loadMp4Quality } from "@/services/storage/mp4Quality.js";
 import { loadAutoplay } from "@/services/storage/settingsManager.js";
 import { pushToAutoplayHistory, getAutoplayCandidateId } from "@/utils/player/autoplayManager.js";
 const props = defineProps({ videoId: { type: String, required: true } });
@@ -44,13 +45,15 @@ const emit = defineEmits(["ended", "play-autoplay-candidate", "autoplay-no-suita
 const state = ref({phase:"request", key:0, src:"", error:"", elapsed:0, percent:null, index:0, count:0, hasPlayed:false});
 const player = ref(null);
 const refresh = ref(0);
+const quality = ref(loadMp4Quality());
 const session = createMp4PlaybackSession({
   fetchStream: (id, options) => getJson("/api/stream/" + encodeURIComponent(id), options),
-  selectCandidates: selectMp4Download360Candidates,
+  selectCandidates: selectMp4DownloadCandidates,
   onChange: next => { state.value = next; },
 });
 watch([() => props.videoId, refresh], ([id], _previous, onCleanup) => {
-  void session.start(id);
+  quality.value = loadMp4Quality();
+  void session.start(id, quality.value);
   const timer = setInterval(() => {
     observePlayback(player.value);
     session.tick();
