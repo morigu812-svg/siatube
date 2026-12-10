@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import HomeView from "@/views/HomeView.vue";
+import ShortsView from "@/views/ShortsView.vue";
 import VideoPlayer from "@/views/VideoPlayer.vue";
 import SearchView from "@/views/SearchView.vue";
 import ChannelView from "@/views/ChannelView.vue";
@@ -14,6 +15,11 @@ const routes = [
     path: "/", 
     name: "Home",
     component: HomeView,
+  },
+  {
+    path: "/shorts",
+    name: "Shorts",
+    component: ShortsView,
   },
   {
     path: "/watch",
