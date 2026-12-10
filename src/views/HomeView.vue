@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="kazu-home-page">
     <!-- カテゴリ切り替えボタン -->
     <nav class="category-nav">
       <button

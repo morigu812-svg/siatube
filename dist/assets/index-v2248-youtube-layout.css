@@ -518,3 +518,77 @@ html body #app .header-search{min-width:0}
   html body #app .header-brand .brand-main{font-size:13px}
   html body #app .header-brand .brand-name small{font-size:7.5px}
 }
+
+html:root,html:root.dark-mode{--kg-header-height:56px;--kg-dock-height:56px;--kg-dock-gap:0px;--kg-dock-clearance:calc(var(--kg-dock-height) + env(safe-area-inset-bottom,0px))}
+html body #app .header-wrapper{height:var(--kg-header-height)!important;box-sizing:border-box;border-radius:0!important;box-shadow:none!important;padding:0 16px;gap:12px}
+html body #app .header-search{flex:1 1 auto;width:auto;min-width:0;max-width:640px;height:40px;margin-inline:auto}
+html body #app .header-brand{flex-shrink:0}
+html body #app .sidebar .sidebar-nav::before,html body #app .sidebar .sidebar-nav[data-kg-spring]::before{content:none!important;display:none!important;animation:none!important}
+html body #app .sidebar .sidebar-item.active,html body #app .sidebar .sidebar-nav[data-kg-spring] .sidebar-item.active{background:rgba(214,238,255,.18)!important;box-shadow:none!important}
+html body #app .sidebar .sidebar-item .sidebar-icon{transform:none!important}
+html body #app .kazu-home-page .category-nav{position:sticky;top:var(--kg-header-height);z-index:8;justify-content:flex-start;align-items:center;gap:12px;padding:12px 24px;overflow-x:auto;background:var(--bg-primary)!important;scrollbar-width:none}
+html body #app .kazu-home-page .category-nav::-webkit-scrollbar{display:none}
+html body #app .kazu-home-page .category-nav button{white-space:nowrap;min-height:32px;padding:6px 12px;font-size:14px;border-radius:8px!important;flex:none}
+html body #app .kazu-home-page main{padding:12px 24px 24px!important;background:transparent!important}
+html body #app .kazu-home-page main section>h2{font-size:20px;line-height:1.35;margin:4px 0 18px!important}
+html body #app .kazu-home-page .video-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:32px 16px;padding:0;margin:0;align-items:start}
+html body #app :is(.kazu-home-page,.kazu-search-page) .video-item{max-width:none!important;min-width:0;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible;contain:none;transform:none!important}
+html body #app :is(.kazu-home-page,.kazu-search-page) .video-item:is(:hover,:active){background:transparent!important;box-shadow:none!important;transform:none!important}
+html body #app :is(.kazu-home-page,.kazu-search-page) .thumbnail-link{display:block;min-width:0}
+html body #app :is(.kazu-home-page,.kazu-search-page) .video-item .thumbnail-wrapper{border-radius:12px!important;overflow:hidden}
+html body #app :is(.kazu-home-page,.kazu-search-page) .video-item .info{position:relative;min-width:0;padding:12px 0 0}
+html body #app .kazu-home-page .video-item .info{padding-left:48px}
+html body #app .kazu-home-page .video-item .channel-icon{position:absolute;left:0;top:12px;width:36px;height:36px;flex:none}
+html body #app :is(.kazu-home-page,.kazu-search-page) .video-item .info h3{font-size:16px;line-height:1.4;font-weight:650;margin:0 0 5px;-webkit-line-clamp:2;line-clamp:2}
+html body #app :is(.kazu-home-page,.kazu-search-page) .video-item .info p,html body #app :is(.kazu-home-page,.kazu-search-page) .video-item .channel-info{font-size:14px;color:var(--text-secondary);line-height:1.4;margin:2px 0}
+html body #app .kazu-search-page{max-width:1120px;margin:0 auto;padding:16px 24px}
+html body #app .kazu-search-page section>h2{font-size:18px;margin:0 0 18px!important}
+html body #app .kazu-search-page .video-list{display:flex;flex-direction:column;gap:20px;padding:0}
+html body #app .kazu-search-page .video-item{display:grid;grid-template-columns:minmax(0, min(42%,360px)) minmax(0,1fr);gap:16px;align-items:start}
+html body #app .kazu-search-page .video-item .info{padding:4px 0}
+html body #app .kazu-search-page .video-item .channel-thumbnail-wrapper{padding:12px}
+html body #app .kazu-search-page .video-item .channel-icon{width:24px;height:24px}
+html body #app .yt-watch-page{box-sizing:border-box;display:flex;flex-wrap:nowrap;align-items:flex-start;gap:24px;padding:24px;max-width:1800px;margin:0 auto}
+html body #app .yt-watch-page .main-content{flex:1 1 0;min-width:0;width:auto}
+html body #app .yt-watch-page .related-section{flex:0 0 clamp(300px,28vw,402px);width:clamp(300px,28vw,402px);min-width:0;margin:0}
+html body #app .yt-watch-page .main-video-wrapper{width:100%;min-width:0}
+@media(min-width:768px){
+ html:root,html:root.dark-mode{--kg-dock-clearance:0px}
+ html body #app .toggle-sidebar-button{display:flex!important;width:40px;height:40px;margin:0;flex:none}
+ html body #app .header-wrapper{justify-content:flex-start}
+ html body #app .header-brand{flex-basis:164px;width:164px}
+ html body #app .sidebar:is(.sidebar,.compact-mode,.hidden-mode,.is-open,.watch-sidebar){top:var(--kg-header-height)!important;bottom:0!important;left:0!important;right:auto!important;width:240px!important;height:calc(100vh - var(--kg-header-height))!important;height:calc(100dvh - var(--kg-header-height))!important;max-height:none!important;margin:0!important;padding:12px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:var(--bg-primary)!important;overflow-y:auto!important;overflow-x:hidden!important;z-index:900!important;touch-action:pan-y}
+ html body #app .sidebar.compact-mode{width:72px!important;padding:4px!important}
+ html body #app .sidebar .sidebar-nav{display:flex!important;flex-direction:column!important;grid-template-columns:none!important;align-items:stretch;height:auto;gap:4px;overflow:visible!important}
+ html body #app .sidebar :is(.sidebar-item,.sidebar-item.sidebar-button){flex:none!important;flex-direction:row!important;justify-content:flex-start;align-items:center;height:40px;min-height:40px!important;padding:0 12px!important;gap:20px;border-radius:8px!important;text-align:left}
+ html body #app .sidebar .sidebar-label{width:auto;max-width:100%!important;font-size:14px!important;text-align:left}
+ html body #app .sidebar.compact-mode :is(.sidebar-item,.sidebar-item.sidebar-button){height:66px;flex-direction:column!important;justify-content:center;padding:6px 2px!important;gap:5px;text-align:center}
+ html body #app .sidebar.compact-mode .sidebar-label{width:100%;font-size:10px!important;text-align:center}
+ html body #app .app-content{margin-left:240px!important}
+ html body #app .app-content.sidebar-closed{margin-left:72px!important}
+ html body #app .app-content.watch-page,html body #app .app-content.watch-page.sidebar-closed{margin-left:0!important}
+ html body #app .sidebar.watch-sidebar.compact-mode{display:none!important}
+ html body #app .sidebar.watch-sidebar:not(.compact-mode){box-shadow:4px 0 20px #0005!important;z-index:999!important}
+}
+@media(min-width:1080px){html body #app .header-search{position:absolute;left:50%;transform:translateX(-50%);width:min(640px,calc(100% - 520px));margin:0}}
+@media(max-width:1050px){html body #app .yt-watch-page{flex-direction:column;gap:20px;padding:16px}html body #app .yt-watch-page .main-content{width:100%;flex:0 0 auto}html body #app .yt-watch-page .related-section{width:100%;flex:0 0 auto}}
+@media(max-width:767px){
+ html body #app .header-wrapper{padding:0 12px;gap:8px}
+ html body #app .toggle-sidebar-button{display:none!important}
+ html body #app .sidebar:is(.sidebar,.compact-mode,.hidden-mode,.is-open,.watch-sidebar){top:auto!important;bottom:0!important;left:0!important;right:0!important;width:100%!important;height:var(--kg-dock-clearance)!important;margin:0!important;padding:0 4px env(safe-area-inset-bottom,0px)!important;border:0!important;border-top:1px solid var(--kg-border)!important;border-radius:0!important;background:var(--bg-primary)!important;box-shadow:none!important;overflow:hidden!important}
+ html body #app .sidebar .sidebar-nav{height:100%;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))}
+ html body #app .sidebar :is(.sidebar-item,.sidebar-item.sidebar-button){border-radius:8px!important;gap:3px;min-height:0!important;height:100%;padding:4px 2px!important}
+ html body #app .sidebar .sidebar-label{font-size:10px!important}
+ html body #app .app-content,html body #app .app-content.sidebar-closed{margin-left:0!important}
+ html body #app .kazu-home-page .category-nav{padding:8px 12px;gap:8px}
+ html body #app .kazu-home-page main{padding:12px!important}
+ html body #app .kazu-home-page .video-list{gap:24px 12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ html body #app .kazu-search-page{padding:12px}
+ html body #app .kazu-search-page .video-item{gap:12px}
+ html body #app .yt-watch-page{padding:12px;gap:16px}
+}
+@media(max-width:539px){
+ html body #app .kazu-home-page .video-list{grid-template-columns:minmax(0,1fr)}
+ html body #app .kazu-search-page .video-item{display:block}
+ html body #app .kazu-search-page .video-item .info{padding:10px 0}
+}

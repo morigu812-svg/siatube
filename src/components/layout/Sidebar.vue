@@ -70,7 +70,7 @@ export default {
 
     // PC表示のウォッチページではコンパクトなナビゲーションを残す。
     const isHidden = computed(() => {
-      const threshold = props.isWatchPage ? 1000 : 790;
+      const threshold = 768;
       return viewportWidth.value < threshold;
     });
 
@@ -107,8 +107,8 @@ export default {
 
       // update CSS variable for offset (used by SettingsView)
       const offsetMap = {
-        open: '250px',
-        compact: '70px',
+        open: '240px',
+        compact: '72px',
         hidden: '0px'
       };
       const offset = offsetMap[state] || '250px';
