@@ -13,6 +13,8 @@
               <img
                 v-if="canLoadThumbnail(index)"
                 :src="thumbnailSource(video)"
+                decoding="async"
+                :loading="sequentialThumbnails ? 'eager' : 'lazy'"
                 :alt="video.title"
                 :class="{ 'kazu-ordered-thumbnail-pending': thumbnailPending(index) }"
                 @load="onOrderedThumbnailLoad($event, index)"
@@ -38,6 +40,7 @@
               <div class="channel-info">
                 <img 
                   :src="normalizeKazuImageSource(video.channelIcon)"
+                  loading="lazy" decoding="async"
                   @load="onKazuThumbnailLoad"
                   :alt="video.channel + 'のアイコン'"
                   class="channel-icon"
@@ -61,6 +64,8 @@
               <img
                 v-if="canLoadThumbnail(index)"
                 :src="thumbnailSource(video)"
+                decoding="async"
+                :loading="sequentialThumbnails ? 'eager' : 'lazy'"
                 :alt="video.channel || video.name + 'のアイコン'"
                 class="channel-icon-large"
                 :class="{ 'kazu-ordered-thumbnail-pending': thumbnailPending(index) }"
@@ -91,6 +96,7 @@
 
 <script>
 import { normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbnail } from "@/services/media/thumbnailDisplay.js";
+import { kazuJpegPlaceholder } from "@/services/media/thumbnailQuality.js";
 import {
   formatDuration,
   formatPublishedAt,
@@ -143,6 +149,12 @@ export default {
       if (this.sequentialThumbnails &&
           (this.thumbnailFailed.includes(index) ||
            (index !== this.thumbnailCursor && index >= this.thumbnailFinished))) return;
+      const video = this.videos[index];
+      if (video?.thumbnails?.standard?.kazuJpeg360 &&
+          kazuJpegPlaceholder(event.target,video.videoId || video.id)) {
+        this.onOrderedThumbnailError(event,video,index);
+        return;
+      }
       // Reveal a decoded image immediately without any re-encoding.
       this.finishThumbnail(index, true);
       this.onKazuThumbnailLoad(event);
@@ -200,7 +212,8 @@ export default {
       if (video.type !== "channel" && Array.isArray(candidates) && event.target?.dataset) {
         const sources = candidates.map(item => this.normalizeKazuImageSource(item.url)).filter(Boolean);
         const current = event.target.getAttribute("src");
-        const next = sources[sources.indexOf(current) + 1];
+        const currentIndex = sources.indexOf(current);
+        const next = currentIndex >= 0 ? sources[currentIndex + 1] : "";
         if (next && next !== current) {
           event.target.src = next;
           return;

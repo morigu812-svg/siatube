@@ -46,7 +46,6 @@
 
 <script>
 import { useRoute } from 'vue-router';
-import { mountGlassDockMotion } from '@/composables/glassDockMotion.js';
 import { ref, computed, onMounted, watch, inject, onUnmounted, nextTick } from 'vue';
 
 export default {
@@ -64,7 +63,6 @@ export default {
   },
   setup(props) {
     const dockNav = ref(null);
-    let disposeGlassDock = () => {};
     const isOpen = ref(props.open);
     const viewportWidth = ref(window.innerWidth);
     const settingsModal = inject('settingsModal', {});
@@ -171,7 +169,7 @@ export default {
 
       // ウィンドウリサイズリスナー
       window.addEventListener('resize', handleResize);
-      disposeGlassDock = mountGlassDockMotion(dockNav.value);
+      // The CSS lens owns the transition; no per-frame JavaScript work.
     });
 
     // propsの変更を監視
@@ -185,7 +183,6 @@ export default {
     });
 
     onUnmounted(() => {
-      disposeGlassDock();
       window.removeEventListener('resize', handleResize);
       // クリーンアップ: body のクラスを削除
       const body = document.body;
