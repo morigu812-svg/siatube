@@ -30,7 +30,7 @@ test("successful documented proxy envelopes are unwrapped; ordinary results and 
 });
 test("startup uses static markup, a cyan indeterminate progress bar and reduced-motion support",()=>{
   const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
-  assert.match(html,/<div id="app">\s*<div id="kazu-startup"/);
+  assert.match(html,/<div id="kazu-startup"[\s\S]*?<div id="app"><\/div>/);
   assert.match(html,/role="progressbar"/);
   assert.match(html,/#0094d4/);
   assert.match(html,/scaleX\(\.17\)/);

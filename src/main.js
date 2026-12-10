@@ -1,4 +1,5 @@
 import { createApp } from "vue";
+import { finishKazuStartup } from "./utils/startupSplash.js";
 import { kazuInstallDiagnostics } from "./services/diagnostics/errorReporter.js";
 import App from "./App.vue";
 import KazuSkeleton from "./components/layout/KazuSkeleton.js";
@@ -18,3 +19,4 @@ configureDefaultRequestProxy(KAZU_DEFAULT_PROXY_URL);
 const kazuApp = createApp(App).use(router).component("KazuSkeleton", KazuSkeleton);
 kazuInstallDiagnostics(kazuApp);
 kazuApp.mount("#app");
+void router.isReady().then(() => finishKazuStartup(), () => finishKazuStartup());
