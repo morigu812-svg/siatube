@@ -1,5 +1,6 @@
 import { rankShorts, advanceShortCursor } from "./shortsFeed.js";
 import { createShortsPreloader } from "./shortsPreload.js";
+import { loadShortsMinimumViews, normalizeShortsMinimumViews } from "../storage/shortsMinimumViews.js";
 export function resolveShortsPlaybackMode(loadDefaultPlayback) {
   const mode=String(loadDefaultPlayback() || "1");
   return ["1","2","mp4"].includes(mode) ? mode : "1";
@@ -12,7 +13,7 @@ export function createKazuShortsView(h, search, StreamPlayer, loadDefaultPlaybac
     data(){return {
       items:[], seen:new Set(), tokens:new Set(), cursor:{queryIndex:0,token:""},
       active:0, loading:false, error:"", disposed:false, controller:null, scrollFrame:null, preloadTimer:null, preloader:createShortsPreloader(preloadFetchers),
-      playbackMode:resolveShortsPlaybackMode(loadDefaultPlayback), visible:true, retryKey:0
+      playbackMode:resolveShortsPlaybackMode(loadDefaultPlayback), minimumViews:loadShortsMinimumViews(), visible:true, retryKey:0
     }},
     computed:{exhausted(){return this.cursor.queryIndex>=queries.length}},
     mounted(){
@@ -21,6 +22,7 @@ export function createKazuShortsView(h, search, StreamPlayer, loadDefaultPlaybac
       this.syncMode();
       document.addEventListener("visibilitychange",this.onVisibility);
       window.addEventListener("kazu-playback-mode-changed",this.syncMode);
+      window.addEventListener("kazu-shorts-minimum-views-changed",this.syncMinimumViews);
       window.addEventListener("storage",this.onStorage);
       void this.loadMore();
     },
@@ -28,12 +30,24 @@ export function createKazuShortsView(h, search, StreamPlayer, loadDefaultPlaybac
       this.disposed=true;this.controller?.abort();if(this.scrollFrame!==null)cancelAnimationFrame(this.scrollFrame);clearTimeout(this.preloadTimer);this.preloader.clear();
       document.removeEventListener("visibilitychange",this.onVisibility);
       window.removeEventListener("kazu-playback-mode-changed",this.syncMode);
+      window.removeEventListener("kazu-shorts-minimum-views-changed",this.syncMinimumViews);
       window.removeEventListener("storage",this.onStorage);
     },
     methods:{
       syncMode(){const mode=resolveShortsPlaybackMode(loadDefaultPlayback);if(mode!==this.playbackMode){this.preloader.clear();this.playbackMode=mode;this.queuePreload()}},
       queuePreload(){clearTimeout(this.preloadTimer);const next=this.items[this.active+1]?.id;if(this.disposed||!this.visible||!next){this.preloader.clear();return}const mode=this.playbackMode;this.preloadTimer=setTimeout(()=>{if(!this.disposed&&this.visible&&this.items[this.active+1]?.id===next&&this.playbackMode===mode)this.preloader.prime(mode,next)},350)},
-      onStorage(event){if(event.key==="defaultPlaybackMode"||event.key===null)this.syncMode()},
+      onStorage(event){if(event.key==="defaultPlaybackMode"||event.key===null)this.syncMode();if(event.key==="kazuShortsMinimumViews"||event.key===null)this.syncMinimumViews()},
+      syncMinimumViews(event){
+        const next=event?.detail?.value!==undefined?normalizeShortsMinimumViews(event.detail.value):loadShortsMinimumViews();
+        if(this.disposed||next===this.minimumViews)return;
+        this.minimumViews=next;
+        this.controller?.abort();this.controller=null;this.loading=false;
+        if(this.scrollFrame!==null){cancelAnimationFrame(this.scrollFrame);this.scrollFrame=null}
+        clearTimeout(this.preloadTimer);this.preloader.clear();
+        this.cursor={queryIndex:0,token:""};this.tokens.clear();this.seen.clear();
+        this.items=[];this.active=0;this.error="";
+        void this.loadMore();
+      },
       onVisibility(){this.visible=!document.hidden;if(this.visible)this.syncMode();this.queuePreload()},
       async loadMore(){
         if(this.disposed||this.loading||this.exhausted)return false;
@@ -44,7 +58,7 @@ export function createKazuShortsView(h, search, StreamPlayer, loadDefaultPlaybac
             const pos={...this.cursor};
             const data=await search({q:pos.token?"":queries[pos.queryIndex],token:pos.token},{signal:req.signal,retries:0,timeout:15000});
             if(this.disposed||req.signal.aborted)return false;
-            const batch=rankShorts(data?.items,this.seen);
+            const batch=rankShorts(data?.items,this.seen,this.minimumViews);
             batch.forEach(item=>this.seen.add(item.id));this.items.push(...batch);added+=batch.length;
             this.cursor=advanceShortCursor(pos,data?.continuationToken,this.tokens,queries.length);
           }
@@ -87,7 +101,8 @@ export function createKazuShortsView(h, search, StreamPlayer, loadDefaultPlaybac
         h("span",{"aria-live":"polite"},(labels[this.playbackMode]||"通常")+(this.items.length?" · "+(this.active+1)+" / "+this.items.length:""))
       ]);
       if(!this.items.length){
-        const message=this.loading?"ショートを取得中…":this.error||(this.exhausted?"ショート動画が見つかりませんでした。":"ショート動画を探す");
+        const condition=this.minimumViews>0?`${new Intl.NumberFormat("ja-JP",{maximumFractionDigits:4}).format(this.minimumViews/10000)}万回以上のショート`:"ショート動画";
+        const message=this.loading?`${condition}を取得中…`:this.error||(this.exhausted?`${condition}が見つかりませんでした。`:this.minimumViews>0?`この検索範囲に${condition}がありません。さらに探すか、設定で最低再生回数を変更してください。`:"ショート動画を探す");
         return h("section",{class:"shorts-page","aria-label":"ショート"},[heading,h("div",{class:"shorts-empty",role:"status"},[h("p",null,message),!this.loading&&!this.exhausted?button(this.error?"再試行":"さらに探す","ショートを取得",()=>void this.loadMore()):null])]);
       }
       const slides=this.items.map((item,index)=>{
@@ -110,7 +125,7 @@ export function createKazuShortsView(h, search, StreamPlayer, loadDefaultPlaybac
         ]);
       });
       if(this.loading||this.error||this.exhausted||this.active>=this.items.length-2){
-        const text=this.loading?"次のショートを取得中…":this.error||(this.exhausted?"すべての候補を表示しました":"");
+        const text=this.loading?"次のショートを取得中…":this.error||(this.exhausted?"条件に合う候補をすべて表示しました":"");
         slides.push(h("footer",{class:"shorts-tail",key:"tail","aria-live":"polite"},[h("span",null,text),!this.loading&&!this.exhausted?button(this.error?"再試行":"次のショートを取得","ショートを取得",()=>void this.loadMore()):null]));
       }
       return h("section",{class:"shorts-page","aria-label":"ショート"},[h("div",{class:"shorts-feed",ref:"feed",tabindex:0,"aria-label":"動画の横をスワイプ、または上下キーで切り替え",onScrollPassive:this.onScroll,onKeydown:this.onKey},slides)]);

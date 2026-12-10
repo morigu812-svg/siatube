@@ -1,5 +1,5 @@
 export function shortViewCount(value) {
-  if (value && typeof value === "object") return shortViewCount(value.raw ?? value.full ?? value.short);
+  if (value && typeof value === "object") return shortViewCount(value.raw) || shortViewCount(value.full) || shortViewCount(value.short);
   if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? value : 0;
   const text = String(value ?? "").normalize("NFKC").replace(/,/g,"").trim();
   const match = text.match(/(\d+(?:\.\d+)?)\s*(億|万|千|[kmb])?/i);
@@ -8,7 +8,8 @@ export function shortViewCount(value) {
   return Number(match[1]) * (scale[(match[2] || "").toLowerCase()] || 1);
 }
 
-export function rankShorts(items, seen = new Set()) {
+export function rankShorts(items, seen = new Set(), minimumViews = 0) {
+  const minimum=Number.isFinite(Number(minimumViews)) ? Math.max(0,Number(minimumViews)) : 0;
   const candidates = new Map();
   function collect(item, inherited = false) {
     if (!item || typeof item !== "object") return;
@@ -16,9 +17,9 @@ export function rankShorts(items, seen = new Set()) {
     const explicit = inherited || type === "short" || type === "shorts";
     const id = String(item.videoId || item.id || "");
     if (explicit && /^[A-Za-z0-9_-]{11}$/.test(id) && !seen.has(id) && !item.isLive && !item.isUpcoming) {
-      const views = shortViewCount(item.viewCounts ?? item.viewCount ?? item.views);
+      const views = shortViewCount(item.viewCounts) || shortViewCount(item.viewCount) || shortViewCount(item.views) || shortViewCount(item.viewCountText);
       const record = {id, title: String(item.title || "ショート"), channel: String(item.channelName || item.author || item.channel || ""), views};
-      if (!candidates.has(id) || candidates.get(id).views < views) candidates.set(id, record);
+      if (views>=minimum && (!candidates.has(id) || candidates.get(id).views < views)) candidates.set(id, record);
     }
     if (explicit && Array.isArray(item.items)) for(const child of item.items) collect(child, true);
   }

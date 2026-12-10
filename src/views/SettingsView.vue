@@ -171,6 +171,18 @@
           <small>720pの音声付きMP4がなければ映像と音声を同期再生します。自動では720pが使えない場合に360pを試します。次の動画から適用されます。</small>
         </section>
 
+        <section class="settings-section">
+          <h3>ショート動画の最低再生回数</h3>
+          <label>
+            <input type="number" min="0" step="any" inputmode="decimal"
+              :value="shortsMinimumViews / 10000"
+              @change="handleShortsMinimumViewsChange($event)"
+              style="width:7em;max-width:60%;padding:6px 8px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-primary);color:var(--text-primary)" />
+            万回以上
+          </label>
+          <small>0＝制限なし。例：10＝10万回以上、100＝100万回以上。設定変更はショートにすぐ適用されます。再生回数不明の動画は、制限ありの場合に除外されます。</small>
+        </section>
+
         <!-- 優先画質 -->
         <section class="settings-section">
           <h3>タイプ２優先画質</h3>
@@ -318,6 +330,7 @@ import {
   savePreferredQuality,
 } from "@/services/storage/settingsManager.js";
 import { loadMp4Quality, saveMp4Quality } from "@/services/storage/mp4Quality.js";
+import { loadShortsMinimumViews, saveShortsMinimumViews } from "@/services/storage/shortsMinimumViews.js";
 import {
   KAZU_DEFAULT_PROXY_URL,
   ensureRequestProxyHealth,
@@ -355,6 +368,11 @@ const disableTimeouts = ref(true);
 const preferredQuality = ref("auto");
 const mp4Quality = ref(loadMp4Quality());
 function handleMp4QualityChange(value) { mp4Quality.value = saveMp4Quality(value); }
+const shortsMinimumViews = ref(loadShortsMinimumViews());
+function handleShortsMinimumViewsChange(event) {
+  shortsMinimumViews.value = saveShortsMinimumViews(Number(event.target.value)*10000);
+  event.target.value=String(shortsMinimumViews.value/10000);
+}
 const requestProxyUrl = ref("");
 const requestProxyJsonpEnabled = ref(false);
 const requestProxyCheckStatus = ref("idle");
@@ -450,6 +468,7 @@ const requestProxyUrlError = computed(() => {
 watch(modalIsOpen, (open) => {
   if (open) {
     designMode.value = kazuGetDesign();
+    shortsMinimumViews.value = loadShortsMinimumViews();
     autoplayEnabled.value = loadAutoplay();
     ambientLightEnabled.value = loadAmbientLight();
     const savedProxyUrl = loadRequestProxy().url;
