@@ -29,7 +29,7 @@
       </p>
       <div class="Accesscount">
         表示回数
-        <img loading="lazy" decoding="async" src="https://count.getloli.com/@:siatube?name=%3Asiatube&theme=minecraft&padding=7&offset=0&align=top&scale=1&pixelated=1&darkmode=auto" style="width: 50%; max-width: 380px;">
+        <img loading="eager" decoding="async" referrerpolicy="no-referrer" alt="Kazu Tube for LINK BASEの表示回数" src="https://count.getloli.com/@morigu812-svg-kazutube-linkbase?name=morigu812-svg-kazutube-linkbase&theme=minecraft&padding=7&offset=0&align=top&scale=1&pixelated=1&darkmode=auto" style="width: 50%; max-width: 380px;">
       </div>
       <div style="color: var(--text-secondary);">バージョン{{ appVersion }}</div>
     </footer>
