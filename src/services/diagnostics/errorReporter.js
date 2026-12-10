@@ -1,4 +1,4 @@
-const KAZU_DIAGNOSTIC_VERSION="2.2.39";
+const KAZU_DIAGNOSTIC_VERSION="2.2.40";
 const KAZU_DIAG_PAGES=["home","search","watch","channel","playlist","subscriptions","playlists","history","settings","other"];
 const KAZU_DIAG_OPS=["search","suggest","video","stream","comments","channel","playlist","trending","guard","api","runtime","vue","media","test"];
 const KAZU_DIAG_CODES=["HTTP_ERROR","API_ERROR","SIATUBE_API_ERROR","NETWORK_ERROR","INVALID_JSON","TIMEOUT","RATE_LIMITED","CHALLENGE_REQUIRED","CHALLENGE_FAILED","VERIFY_FAILED","GUARD_NETWORK_ERROR","INVALID_VERIFY_RESPONSE","POW_FAILED","CHALLENGE_EXPIRED","INTERNAL_GUARD_ERROR","UNAVAILABLE","members_only","private","deleted","copyright_removed","account_terminated","unavailable","premiere_scheduled","TypeError","ReferenceError","SyntaxError","RangeError","SecurityError","NotSupportedError","Error","MEDIA_NETWORK","MEDIA_DECODE","MEDIA_UNSUPPORTED","MEDIA_ERROR","TEST"];
@@ -6,10 +6,11 @@ const KAZU_DIAG_TRANSPORTS=["direct","fetch","jsonp","none"];
 function kazuDiagEnum(v,allowed,fallback){return allowed.includes(v)?v:fallback;}
 const KAZU_ERROR_LOG_ENDPOINT="https://script.google.com/macros/s/AKfycbxxTEm-5fegygmlcDbSG7qeb4gX1pk6EQNMpQwIgRK7Iw_g_xW8TheiS2HAlBgjA_JNpw/exec";
 const KAZU_DIAG_OPT_OUT="kazuErrorDiagnosticsDisabled";
+let kazuDiagSessionPreference=null;
 export function kazuDiagnosticsConfigured(){return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(KAZU_ERROR_LOG_ENDPOINT);}
-export function kazuDiagnosticsEnabled(){if(!kazuDiagnosticsConfigured())return false;try{return globalThis.localStorage?.getItem(KAZU_DIAG_OPT_OUT)!=="1";}catch{return false;}}
+export function kazuDiagnosticsEnabled(){if(!kazuDiagnosticsConfigured())return false;if(kazuDiagSessionPreference!==null)return kazuDiagSessionPreference;try{return globalThis.localStorage?.getItem(KAZU_DIAG_OPT_OUT)!=="1";}catch{return true;}}
 const kazuDiagQueue=new Map();let kazuDiagTimer=null,kazuDiagWindow=0,kazuDiagSent=0;
-export function kazuSetDiagnosticsEnabled(on){try{globalThis.localStorage?.setItem(KAZU_DIAG_OPT_OUT,on?"0":"1");}catch{}if(!on){kazuDiagQueue.clear();if(kazuDiagTimer!==null)clearTimeout(kazuDiagTimer);kazuDiagTimer=null;}}
+export function kazuSetDiagnosticsEnabled(on){kazuDiagSessionPreference=Boolean(on);try{globalThis.localStorage?.setItem(KAZU_DIAG_OPT_OUT,on?"0":"1");}catch{}if(!on){kazuDiagQueue.clear();if(kazuDiagTimer!==null)clearTimeout(kazuDiagTimer);kazuDiagTimer=null;}}
 function kazuDiagPage(path=globalThis.location?.pathname||""){return kazuDiagEnum(String(path).split("/").filter(Boolean)[0]||"home",KAZU_DIAG_PAGES,"other");}
 export function kazuDiagnosticApiOperation(url){const segment=/^https?:\/\/[^/?#]+\/api\/([a-z_]+)(?:[/?#]|$)/i.exec(String(url||""))?.[1];return segment==="__guard"?"guard":kazuDiagEnum(segment,KAZU_DIAG_OPS,"api");}
 export function kazuDiagnosticRecord(error,{operation="runtime",transport="none",page=kazuDiagPage()}={}){
