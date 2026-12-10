@@ -8,7 +8,7 @@ test("startup remains visible for the minimum time and dismisses only after pain
  finishKazuStartup(args);finishKazuStartup(args);
  assert.equal(frames.length,1);
  frames.shift()();frames.shift()();
- assert.equal(timers[0].ms,800);
+ assert.equal(timers[0].ms,1700);
  timers.shift().fn();assert.deepEqual(classes,["kazu-startup-exit"]);
  assert.equal(timers[0].ms,200);timers.shift().fn();
  assert.equal(splash.isConnected,false);

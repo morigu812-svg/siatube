@@ -3,7 +3,7 @@ export function finishKazuStartup({
   frame = globalThis.requestAnimationFrame?.bind(globalThis),
   now = () => globalThis.performance.now(),
   schedule = setTimeout,
-  minimumMs = 900,
+  minimumMs = 1800,
 } = {}) {
   const splash = documentRef?.getElementById("kazu-startup");
   if (!splash || splash.dataset.finishing === "1") return;
