@@ -252,33 +252,13 @@
           </div>
         </section>
 
-        <!-- 表示設定（デバイスに合わせる / ライト / ダーク） -->
         <section class="settings-section">
           <h3>表示設定</h3>
-          <label
-            ><input
-              type="radio"
-              :checked="displayMode === 'device'"
-              @change="handleDisplayModeChange('device')"
-            />
-            デバイスに合わせる</label
-          >
-          <label
-            ><input
-              type="radio"
-              :checked="displayMode === 'light'"
-              @change="handleDisplayModeChange('light')"
-            />
-            ライトモード</label
-          >
-          <label
-            ><input
-              type="radio"
-              :checked="displayMode === 'dark'"
-              @change="handleDisplayModeChange('dark')"
-            />
-            ダークモード</label
-          >
+          <div class="kazu-design-choices" role="radiogroup" aria-label="デザイン">
+ <label><input type="radio" name="kazu-design" :checked="designMode === 'liquid-glass'" @change="handleDesignModeChange('liquid-glass')" /> リキッドグラス</label>
+ <label><input type="radio" name="kazu-design" :checked="designMode === 'youtube'" @change="handleDesignModeChange('youtube')" /> YouTubeデザイン</label>
+</div>
+          <small>デザインだけを切り替えます。再生設定などは変わりません。</small>
         </section>
 
         <!-- その他 -->
@@ -308,6 +288,7 @@
 </template>
 
 <script setup>
+import { kazuGetDesign, kazuSetDesign, kazuIsYouTubeDesign } from "@/services/storage/designManager.js";
 import { kazuDiagnosticsConfigured, kazuDiagnosticsEnabled, kazuSetDiagnosticsEnabled } from "@/services/diagnostics/errorReporter.js";
 import {
   ref,
@@ -330,7 +311,6 @@ import {
   loadShortVideoFilter,
   saveShortVideoFilter,
   loadDisplayMode,
-  saveDisplayMode,
   computeIsDarkFromMode,
   loadDisableTimeouts,
   saveDisableTimeouts,
@@ -369,6 +349,8 @@ const ambientLightEnabled = ref(true);
 const shortVideoFilterEnabled = ref(false);
 const shortVideoFilterMinutes = ref(4);
 const displayMode = ref("device");
+const designMode = ref(kazuGetDesign());
+function handleDesignModeChange(value) { designMode.value = kazuSetDesign(value); }
 const disableTimeouts = ref(true);
 const preferredQuality = ref("auto");
 const mp4Quality = ref(loadMp4Quality());
@@ -467,6 +449,7 @@ const requestProxyUrlError = computed(() => {
 // モーダルを開いた時点の状態をバックアップ
 watch(modalIsOpen, (open) => {
   if (open) {
+    designMode.value = kazuGetDesign();
     autoplayEnabled.value = loadAutoplay();
     ambientLightEnabled.value = loadAmbientLight();
     const savedProxyUrl = loadRequestProxy().url;
@@ -605,6 +588,7 @@ const handlePreferredQualityChange = (quality) => {
 };
 
 const applyDisplayMode = (mode) => {
+  if (kazuIsYouTubeDesign()) return;
   try {
     const isDark = computeIsDarkFromMode(mode);
     if (isDark) document.documentElement.classList.add("dark-mode");
@@ -612,15 +596,6 @@ const applyDisplayMode = (mode) => {
     // do NOT set darkMode here to avoid legacy key conflicts
     // displayMode is the source of truth, darkMode is only for legacy compatibility
   } catch (e) {}
-};
-
-const handleDisplayModeChange = (newMode) => {
-  displayMode.value = newMode;
-  try {
-    saveDisplayMode(newMode);
-  } catch (e) {}
-  // immediately apply
-  applyDisplayMode(newMode);
 };
 
 const handleDisableTimeoutsChange = (enabled) => {

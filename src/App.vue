@@ -11,7 +11,7 @@
     <span class="kazu-inline-skeleton" aria-hidden="true"></span>
     {{ guardProgressMessage }}
   </div>
-  <main class="app-content" :class="{ 'sidebar-closed': !sidebarOpen, 'watch-page': route.path === '/watch' }">
+  <main class="app-content" :class="{ 'sidebar-closed': !sidebarOpen, 'watch-page': route.path === '/watch', 'design-home': route.path === '/', 'design-search': route.path === '/search' }">
     <div v-if="updateAvailable && temporaryUpdateError" class="version-warning" role="alert">
       <div>
         <strong>自動更新に失敗しました</strong>
@@ -67,6 +67,7 @@
 </template>
 
 <script setup>
+import { kazuIsYouTubeDesign } from "@/services/storage/designManager.js";
 import { onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import HeaderSearch from "@/components/layout/HeaderSearch.vue";
@@ -103,6 +104,7 @@ function onSearch(keyword) {
 }
 
 function toggleDarkMode(isDarkMode) {
+  if (kazuIsYouTubeDesign()) return;
   document.documentElement.classList.toggle("dark-mode", isDarkMode);
   // Keep the legacy preference in sync with the header control.
   try {
@@ -111,6 +113,7 @@ function toggleDarkMode(isDarkMode) {
 }
 
 onMounted(() => {
+  if (kazuIsYouTubeDesign()) return;
   try {
     document.documentElement.classList.toggle(
       "dark-mode",
