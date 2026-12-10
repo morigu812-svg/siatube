@@ -75,7 +75,7 @@ RESULTING FROM THE USE OF THIS SOFTWARE.
         }
       }
     </script>
-    <link rel="stylesheet" crossorigin href="./assets/index-v2244-brand.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-v2246-header-brand.css">
 
     <style id="kazu-startup-style">
       #kazu-startup{opacity:1;transition:opacity .18s ease-out}
@@ -119,7 +119,7 @@ RESULTING FROM THE USE OF THIS SOFTWARE.
       <p>Kazu Tube for LINK BASEを利用するにはJavaScriptを有効にしてください。</p>
     </noscript>
 
-    <script type="module" crossorigin src="./assets/index-v2245-startup-1800.js"></script>
+    <script type="module" crossorigin src="./assets/index-v2246-header-brand.js"></script>
     <script data-goatcounter="https://siatube.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
   </body>
 </html>

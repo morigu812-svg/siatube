@@ -33,12 +33,12 @@
 
     <button
       type="button"
-      class="home-button"
+      class="home-button header-brand"
       @click="$router.push('/')"
       aria-label="トップページへ戻る"
     >
       <span class="brand-play-icon" aria-hidden="true"></span>
-      <span class="brand-name">Kazu Tube <small>for LINK BASE</small></span>
+      <span class="brand-name"><span class="brand-main">Kazu Tube</span><small>for LINK BASE</small></span>
     </button>
     <form
       @submit.prevent="submitSearch"

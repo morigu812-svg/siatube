@@ -577,6 +577,26 @@ html body #app :is(.kazu-skeleton-content,.kazu-player-placeholder,.kazu-inline-
   html body #app :is(.sidebar,.sidebar.compact-mode,.sidebar.hidden-mode,.sidebar.hidden-mode.is-open,.sidebar.watch-sidebar,.header-wrapper,.settings-modal) {background:#173b70!important;}
 }
 
-html body .brand-name{display:flex!important;flex-direction:column;align-items:flex-start;gap:2px;white-space:nowrap;text-align:left;line-height:1!important;font-size:18px!important}
-html body .brand-name small{display:block;font-size:9px;font-weight:650;letter-spacing:.025em;line-height:1;opacity:.85}
-@media(max-width:789px){html body .brand-name{font-size:14px!important;gap:2px}html body .brand-name small{font-size:8px}}
+html body #app .header-brand{box-sizing:border-box;display:flex;flex:0 0 164px;width:164px;height:40px;align-items:center;justify-content:flex-start;gap:10px;padding:0 8px 0 6px}
+html body #app .header-brand .brand-play-icon{width:30px!important;height:21px!important;flex:none}
+html body #app .header-brand .brand-name{display:flex!important;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;flex:none;white-space:nowrap;text-align:left;line-height:1!important}
+html body #app .header-brand .brand-main{display:block;font-size:17px;font-weight:750;letter-spacing:-.025em;line-height:1}
+html body #app .header-brand .brand-name small{display:block;font-size:9.5px;font-weight:650;letter-spacing:.035em;line-height:1;opacity:.9}
+html body #app .header-search{min-width:0}
+@media(max-width:789px){
+  html body #app .header-brand{flex-basis:146px;width:146px;height:44px;gap:8px;padding:0 6px}
+  html body #app .header-brand .brand-play-icon{width:28px!important;height:20px!important}
+  html body #app .header-brand .brand-main{font-size:16px}
+  html body #app .header-brand .brand-name small{font-size:9px}
+}
+@media(max-width:480px){
+  html body #app .header-brand{flex-basis:118px;width:118px;gap:7px;padding:0 2px}
+  html body #app .header-brand .brand-play-icon{width:24px!important;height:17px!important}
+  html body #app .header-brand .brand-main{font-size:14px}
+  html body #app .header-brand .brand-name small{font-size:8px}
+}
+@media(max-width:320px){
+  html body #app .header-brand{flex-basis:106px;width:106px;gap:6px;padding:0}
+  html body #app .header-brand .brand-main{font-size:13px}
+  html body #app .header-brand .brand-name small{font-size:7.5px}
+}
