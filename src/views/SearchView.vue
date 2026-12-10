@@ -1,7 +1,7 @@
 <template>
-  <div class="kazu-search-page">
+  <div>
     <!-- 通常読み込み中 -->
-    <KazuSkeleton v-if="loading || retrying" variant="rows" :count="6" label="検索結果を読み込んでいます" heading />
+    <KazuSkeleton v-if="loading || retrying" variant="grid" :count="6" label="検索結果を読み込んでいます" heading />
 
     <!-- エラー表示 -->
     <div v-if="error" class="error">
@@ -20,7 +20,7 @@
       sequential-thumbnails
     />
 
-    <KazuSkeleton v-if="loadingMore && !loading && !error" variant="rows" :count="3" label="検索結果をさらに読み込んでいます" />
+    <KazuSkeleton v-if="loadingMore && !loading && !error" variant="grid" :count="3" label="検索結果をさらに読み込んでいます" />
     <!-- 検索結果なし -->
     <div v-if="!loading && !error && videos.length === 0" class="no-results">
       検索結果が見つかりませんでした。
