@@ -1,21 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { kazuVideoJpegSources, kazuAdvanceJpeg, kazuJpegPlaceholder } from "../src/services/media/thumbnailQuality.js";
 
 function harness(stateCode, methodCode) {
   const frames = new Map(), timers = new Map();
   let id = 0;
   const enqueue = (queue, cb) => { queue.set(++id, cb); return id; };
-  const options = new Function("requestAnimationFrame","cancelAnimationFrame","setTimeout","clearTimeout",
+  const options = new Function("requestAnimationFrame","cancelAnimationFrame","setTimeout","clearTimeout","kazuVideoJpegSources","kazuAdvanceJpeg","kazuJpegPlaceholder",
     "return ({" + stateCode + "methods: {" + methodCode + "}});")(
-      cb => enqueue(frames, cb), key => frames.delete(key), cb => enqueue(timers, cb), key => timers.delete(key));
+      cb => enqueue(frames, cb), key => frames.delete(key), cb => enqueue(timers, cb), key => timers.delete(key),kazuVideoJpegSources,kazuAdvanceJpeg,kazuJpegPlaceholder);
   const state = {
     ...options.data(), ...options.methods,
     sequentialThumbnails: true,
     videos: [
-      { id: "a", type: "video", thumbnails: { medium: {url: "https://images.test/a"} } },
+      { id: "a", type: "video", thumbnails: { medium: {url: "https://images.test/a.jpg"} } },
       { id: "b", type: "channel", channelIcon: "https://images.test/b" },
-      { id: "c", type: "video", thumbnails: { medium: {url: "https://images.test/c"} } },
+      { id: "c", type: "video", thumbnails: { medium: {url: "https://images.test/c.jpg"}, candidates:[{url:"https://images.test/c.jpg"},{url:"https://images.test/fallback-c.jpg"}] } },
     ],
     normalizeKazuImageSource: value => value,
     restoreKazuThumbnail: () => false,
@@ -47,22 +48,22 @@ function verify(stateCode, methodCode, assert) {
   ok(s.canLoadThumbnail(0)&&!s.thumbnailPending(0)&&!s.canLoadThumbnail(1),"first reveals before second");
   let restores = 0;
   s.restoreKazuThumbnail = () => { restores++; return true; };
-  s.onOrderedThumbnailError({target:{}},s.videos[0],0);
-  ok(restores===1&&s.canLoadThumbnail(0),"conversion failure restores after queue advanced");
+  s.onOrderedThumbnailError({target:{}},s.videos[1],1);
+  ok(restores===1&&s.canLoadThumbnail(0),"channel icon restoration remains supported");
   s.restoreKazuThumbnail = () => false;
   next();
   ok(s.canLoadThumbnail(1)&&s.thumbnailPending(1)&&!s.canLoadThumbnail(2),"second in order");
   s.onOrderedThumbnailError({target:{}},s.videos[1],1);
   ok(!s.canLoadThumbnail(1)&&s.thumbnailFinished===2,"failed channel skipped");
   next();
-  const image={dataset:{},getAttribute:()=>"https://images.test/c",src:"https://images.test/c"};
+  const image={dataset:{},style:{},getAttribute(){return this.src},src:"https://images.test/c.jpg"};
   s.onOrderedThumbnailError({target:image},s.videos[2],2);
-  ok(image.src==="https://images.test/fallback-c"&&s.thumbnailPending(2)&&timers.size===1,"one existing fallback");
+  ok(image.src==="https://images.test/fallback-c.jpg"&&s.thumbnailPending(2)&&timers.size===1,"one existing fallback");
   expire();
   ok(s.thumbnailFinished===3&&s.canLoadThumbnail(2)&&frames.size===0,"timeout progresses but retains the image");
   s.onOrderedThumbnailLoad({target:image},2);
   ok(s.thumbnailFinished===3&&s.canLoadThumbnail(2)&&conversions===2,"late load remains displayable");
-  s.videos.push({id:"d",type:"video"});
+  s.videos.push({id:"d",type:"video",thumbnail:"https://images.test/d.jpg"});
   o.watch["videos.length"].call(s);
   next();
   ok(s.thumbnailPending(3)&&s.canLoadThumbnail(3),"append preserves order");
@@ -72,7 +73,7 @@ function verify(stateCode, methodCode, assert) {
   ok(s.canLoadThumbnail(100)&&!s.thumbnailPending(0),"home not affected");
   s.onOrderedThumbnailError({target:{}},s.videos[0],0);
   s.onOrderedThumbnailError({target:{}},s.videos[1],1);
-  ok(s.originalErrors===2,"existing error handling kept outside search");
+  ok(s.originalErrors===1,"channel error handling kept outside search");
   return checks;
 }
 

@@ -60,47 +60,78 @@ export function kazuRankThumbnailSet(entries) {
   return {standard:ranked[0], medium:ranked[0], default:ranked.at(-1), candidates:ranked};
 }
 
-// Native JPEG sources: keep already-sharp JPEG bytes, otherwise use the
-// ordinary public thumbnail URL (480x360), without a proxy or re-encoding.
+// Video thumbnails use JPEG sources only; preserve the original JPEG bytes.
 export function kazuJpeg360Url(id) {
   return /^[A-Za-z0-9_-]{11}$/.test(id || "") ? "https://img.youtube.com/vi/" + id + "/hqdefault.jpg" : "";
 }
 export function kazuIsJpeg(entry) {
-  return /^data:image\/jpeg;base64,/i.test(entry?.url || "") ||
-    /\.jpe?g(?:[?#]|$)/i.test(entry?.url || "");
+  const url = normalizeKazuImageSource(entry?.url || "") || "";
+  return /^data:image\/jpeg;base64,\/9j\//i.test(url) ||
+    /^https:\/\/[^\s]+\.jpe?g(?:[?#][^\s]*)?$/i.test(url);
+}
+export function kazuVideoJpegEntries(item, prefer360 = false) {
+  if (!item || item.type === "channel") return [];
+  const original = item.thumbnails || {};
+  const supplied = [original.standard,original.medium,original.default,
+    ...(Array.isArray(original.candidates) ? original.candidates : []),
+    {url:item.base64imge || item.thumbnail || item.thumbnailUrl || ""}];
+  const seen = new Set();
+  const entries = supplied.flatMap(entry => {
+    const raw = typeof entry === "string" ? {url:entry} : entry;
+    if (!raw?.url) return [];
+    const url = normalizeKazuImageSource(raw.url);
+    if (!kazuIsJpeg({url}) || seen.has(url)) return [];
+    seen.add(url);
+    return [{...raw,url}];
+  });
+  const nativeUrl = kazuJpeg360Url(item.videoId || item.id);
+  const native = nativeUrl ? {url:nativeUrl,width:480,height:360,kazuJpeg360:true} : null;
+  if (prefer360) {
+    const sharp = entries.find(entry => kazuThumbnailWidth(entry) >= 360);
+    const primary = sharp || native || entries[0];
+    const unique = new Set();
+    return [primary,native,...entries].filter(entry => {
+      if (!entry?.url || unique.has(entry.url)) return false;
+      unique.add(entry.url);return true;
+    });
+  }
+  return native && !seen.has(native.url) ? [...entries,native] : entries;
+}
+export function kazuVideoJpegSources(item, prefer360 = false) {
+  return kazuVideoJpegEntries(item,prefer360).map(entry=>entry.url);
 }
 export function kazuPreferJpeg360(items) {
   return items.map(item => {
-    if (item?.type !== "video") return item;
-    const url = kazuJpeg360Url(item.videoId || item.id);
-    if (!url) return item;
-    const original = item.thumbnails || {};
-    const candidates = (Array.isArray(original.candidates) ? original.candidates :
-      [original.standard,original.medium,original.default]).filter(entry => entry?.url);
-    const sharpJpeg = candidates.find(entry => kazuIsJpeg(entry) && kazuThumbnailWidth(entry) >= 360);
-    const primary = sharpJpeg || {url,width:480,height:360,kazuJpeg360:true};
-    const seen = new Set();
-    const ranked = [primary,...candidates].filter(entry => {
-      if (seen.has(entry.url)) return false;
-      seen.add(entry.url);return true;
-    });
-    return {...item,thumbnails:{...original,standard:ranked[0],medium:ranked[1] || ranked[0],candidates:ranked}};
+    if (!item || item.type === "channel") return item;
+    const candidates = kazuVideoJpegEntries(item,true);
+    return {...item,thumbnails:{standard:candidates[0],medium:candidates[1] || candidates[0],
+      default:candidates.at(-1),candidates}};
   });
 }
 export function kazuRelatedJpegSource(item) {
-  const original = normalizeKazuImageSource(item?.base64imge) || "";
-  if (item?.type === "playlist" || (kazuIsJpeg({url:original}) && kazuThumbnailWidth({url:original}) >= 360)) return original;
-  return kazuJpeg360Url(item?.videoId) || original;
+  return kazuVideoJpegSources(item,true)[0];
 }
 export function kazuJpegPlaceholder(image, id) {
   return !!image && image.getAttribute?.("src") === kazuJpeg360Url(id) &&
     Number(image.naturalWidth) > 0 && Number(image.naturalWidth) < 320;
 }
+export function kazuAdvanceJpeg(image,sources) {
+  if (!image || typeof image.getAttribute !== "function") return false;
+  const current = image.getAttribute("src");
+  const index = sources.indexOf(current);
+  const next = index >= 0 ? sources[index+1] : "";
+  if (next && next !== current) {
+    if (image.style) image.style.display = "";
+    image.src = next;
+    return true;
+  }
+  if (image.style) image.style.display = "none";
+  image.removeAttribute?.("src");
+  return false;
+}
 export function kazuRelatedJpegError(event,item) {
-  const image = event?.target;
-  const original = normalizeKazuImageSource(item?.base64imge) || "";
-  if (image && original && original !== image.getAttribute("src")) image.src = original;
+  return kazuAdvanceJpeg(event?.target,kazuVideoJpegSources(item,true));
 }
 export function kazuRelatedJpegLoad(event,item) {
-  if (kazuJpegPlaceholder(event?.target,item?.videoId)) kazuRelatedJpegError(event,item);
+  if (kazuJpegPlaceholder(event?.target,item?.videoId || item?.id)) kazuRelatedJpegError(event,item);
 }

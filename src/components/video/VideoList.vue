@@ -96,7 +96,7 @@
 
 <script>
 import { normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbnail } from "@/services/media/thumbnailDisplay.js";
-import { kazuJpegPlaceholder } from "@/services/media/thumbnailQuality.js";
+import { kazuJpegPlaceholder, kazuVideoJpegSources, kazuAdvanceJpeg } from "@/services/media/thumbnailQuality.js";
 import {
   formatDuration,
   formatPublishedAt,
@@ -141,16 +141,15 @@ export default {
   },
   methods: {
     thumbnailSource(video) {
-      const source = video.type === "channel" ? (video.channelIcon || video.icon || "")
-        : (video.thumbnails?.standard?.url || video.thumbnails?.medium?.url || this.getPrimaryThumbnail(video.id));
-      return this.normalizeKazuImageSource(source);
+      if (video.type === "channel") return this.normalizeKazuImageSource(video.channelIcon || video.icon || "");
+      return kazuVideoJpegSources(video,this.sequentialThumbnails)[0];
     },
     onOrderedThumbnailLoad(event, index) {
       if (this.sequentialThumbnails &&
           (this.thumbnailFailed.includes(index) ||
            (index !== this.thumbnailCursor && index >= this.thumbnailFinished))) return;
       const video = this.videos[index];
-      if (video?.thumbnails?.standard?.kazuJpeg360 &&
+      if (video && video.type !== "channel" &&
           kazuJpegPlaceholder(event.target,video.videoId || video.id)) {
         this.onOrderedThumbnailError(event,video,index);
         return;
@@ -202,51 +201,18 @@ export default {
       this.scheduleNextThumbnail();
     },
     onOrderedThumbnailError(event, video, index) {
-      // A conversion may fail after the queue advanced; restore the valid original first.
-      if (this.restoreKazuThumbnail(event)) return;
+      if (video.type === "channel" && this.restoreKazuThumbnail(event)) return;
       if (this.sequentialThumbnails &&
           (this.thumbnailFailed.includes(index) ||
            (index !== this.thumbnailCursor && index >= this.thumbnailFinished))) return;
-      // Try remaining supplied candidates in resolution order; never invent a new source.
-      const candidates = video.thumbnails?.candidates;
-      if (video.type !== "channel" && Array.isArray(candidates) && event.target?.dataset) {
-        const sources = candidates.map(item => this.normalizeKazuImageSource(item.url)).filter(Boolean);
-        const current = event.target.getAttribute("src");
-        const currentIndex = sources.indexOf(current);
-        const next = currentIndex >= 0 ? sources[currentIndex + 1] : "";
-        if (next && next !== current) {
-          event.target.src = next;
-          return;
-        }
+      if (video.type === "channel") {
+        if (!this.sequentialThumbnails) { this.onChannelIconError(event); return; }
       } else {
-        const medium = video.thumbnails?.medium?.url;
-        if (video.type !== "channel" && medium && event.target?.dataset &&
-            !event.target.dataset.mediumFallback &&
-            this.normalizeKazuImageSource(medium) !== event.target.getAttribute("src")) {
-          event.target.dataset.mediumFallback = "true";
-          event.target.src = this.normalizeKazuImageSource(medium);
-          return;
-        }
+        if (kazuAdvanceJpeg(event.target,kazuVideoJpegSources(video,this.sequentialThumbnails))) return;
       }
-      if (!this.sequentialThumbnails) {
-        if (video.type === "channel") this.onChannelIconError(event);
-        else this.onImageError(event, video.id);
-        return;
-      }
-      const image = event.target;
-      if (video.type !== "channel" && !image.dataset.error) {
-        const fallback = this.getPrimaryThumbnail(video.id);
-        if (fallback && fallback !== image.getAttribute("src")) {
-          image.dataset.error = "true";
-          image.src = fallback;
-          return;
-        }
-      }
-      if (index < this.thumbnailFinished) {
-        this.thumbnailFailed.push(index);
-      } else {
-        this.finishThumbnail(index, false);
-      }
+      if (!this.sequentialThumbnails) return;
+      if (index < this.thumbnailFinished) this.thumbnailFailed.push(index);
+      else this.finishThumbnail(index,false);
     },
     normalizeKazuImageSource,
     onKazuThumbnailLoad,
