@@ -7,7 +7,7 @@ import { createServer } from "vite";
 import vue from "@vitejs/plugin-vue";
 
 // Render the real parent template, keeping stream requests and media outside this test.
-const childNames = new Set(["AmbientLight", "StreamType1", "StreamType2", "StreamType3"]);
+const childNames = new Set(["AmbientLight", "StreamType1", "StreamType2", "StreamType3", "StreamMp4"]);
 const virtualPrefix = "\0stream-player-surface:";
 const server = await createServer({
   configFile: false,
@@ -57,4 +57,11 @@ test("both video modes retain their rounded player surface while Education defau
     else assert.match(html, /data-player-child="AmbientLight"/);
     assert.doesNotMatch(html, /data-player-child="StreamType3"/);
   }
+});
+
+test("MP4 mode renders a video surface without changing the download button", async (t) => {
+  const html = await renderPlayer(t, "mp4");
+  assert.match(html, /\bclass="[^"]*\bplayer-surface\b/);
+  assert.match(html, /data-player-child="StreamMp4"/);
+  assert.doesNotMatch(html, /data-player-child="StreamType3"/);
 });

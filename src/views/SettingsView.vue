@@ -147,6 +147,14 @@
             />
             タイプ２(ストリームurl)</label
           >
+          <label
+            ><input
+              type="radio"
+              :checked="defaultPlaybackMode === 'mp4'"
+              @change="handlePlaybackModeChange('mp4')"
+            />
+            MP4モード（360p）</label
+          >
         </section>
 
         <!-- 優先画質 -->

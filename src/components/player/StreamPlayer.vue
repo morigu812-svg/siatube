@@ -7,10 +7,11 @@
       :visibility-target="ambientVisibilityTarget"
       :thumbnail="currentStreamType === '2' ? videoThumbnail : ''"
     />
-    <div :class="{ 'player-surface': currentStreamType === '1' || currentStreamType === '2' }">
+    <div :class="{ 'player-surface': currentStreamType === '1' || currentStreamType === '2' || currentStreamType === 'mp4' }">
       <StreamType1 v-if="currentStreamType === '1'" :videoId="videoId" :videoTitle="videoTitle" @ambient-source="onEducationAmbientSource" @ended="onEnded" @play-autoplay-candidate="onPlayAutoplayCandidate" @autoplay-no-suitable-video="onAutoplayNoSuitableVideo" />
       <StreamType2 v-else-if="currentStreamType === '2'" :videoId="videoId" :videoTitle="videoTitle" :videoArtist="videoArtist" :videoThumbnail="videoThumbnail" @video-element="onVideoElement" @ended="onEnded" @play-autoplay-candidate="onPlayAutoplayCandidate" @autoplay-no-suitable-video="onAutoplayNoSuitableVideo" />
       <StreamType3 v-else-if="currentStreamType === '3'" :videoId="videoId" @ended="onEnded" />
+      <StreamMp4 v-else-if="currentStreamType === 'mp4'" :videoId="videoId" @ended="onEnded" @play-autoplay-candidate="onPlayAutoplayCandidate" @autoplay-no-suitable-video="onAutoplayNoSuitableVideo" />
     </div>
   </div>
 </template>
@@ -21,6 +22,7 @@ import AmbientLight from "./AmbientLight.vue";
 import StreamType1 from "./StreamType1.vue";
 import StreamType2 from "./StreamType2.vue";
 import StreamType3 from "./StreamType3.vue";
+import StreamMp4 from "./StreamMp4.vue";
 
 // props
 const props = defineProps({

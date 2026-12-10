@@ -1195,6 +1195,7 @@ export default {
     videoId: {
       immediate: true,
       handler(newId) {
+        this.localStreamType = loadDefaultPlayback();
         this.showFullDescription = false;
         this.fetchVideoData(newId);
       },

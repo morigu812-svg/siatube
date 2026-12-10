@@ -418,3 +418,12 @@ export function normalizeDownloadStreams(data) {
   const hls = uniqueStreams(asArray(data?.m3u8?.list).map(normalizeStreamFormat).filter(Boolean));
   return { muxed, audio, video, hls };
 }
+
+export function selectMp4Download360(data) {
+  return normalizeDownloadStreams(data).muxed.find((item) =>
+    !item.isM3u8 && item.hasVideo && item.hasAudio &&
+    (Number(item.height) === 360 || /^360p$/i.test(item.formatNote || "") || /x360$/i.test(item.resolution || "")) &&
+    (String(item.ext || "").toLowerCase() === "mp4" || /^video\/mp4(?:;|$)/i.test(item.mimeType || "")) &&
+    /^https:\/\//i.test(item.url)
+  ) || null;
+}
