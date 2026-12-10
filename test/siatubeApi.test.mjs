@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   channel,
   clearStreamCache,
+  clearApiResponseCache,
   comments,
   isVideoStreamError,
   playlist,
@@ -17,6 +18,8 @@ import {
   REQUEST_PROXY_FAILURE_KEY,
   REQUEST_PROXY_HEALTH_KEY,
 } from "../src/services/network/requestProxy.js";
+
+test.afterEach(() => clearApiResponseCache());
 
 function jsonResponse(body, init = {}) {
   return new Response(JSON.stringify(body), {

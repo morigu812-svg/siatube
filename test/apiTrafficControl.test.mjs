@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createKazuApiTraffic,kazuRetryAfterMs,kazuMetadataCacheTtl } from "../src/services/api/apiTrafficControl.js";
+const abort=()=>Object.assign(new Error("aborted"),{name:"AbortError",code:"ABORTED"});
+test("Retry-After seconds and dates, shared cooldown and exponential fallback",async()=>{
+  let now=0;const sleeps=[];
+  const gate=createKazuApiTraffic({now:()=>now,sleep:async ms=>{sleeps.push(ms);now+=ms},makeAbort:abort});
+  assert.equal(kazuRetryAfterMs({retryAfter:"7",payload:{retryAfter:10}},0),10000);
+  assert.equal(kazuRetryAfterMs({retryAfter:"Thu, 01 Jan 1970 00:00:10 GMT"},0),10000);
+  await gate.run(async()=>({status:429,payload:{retryAfter:8}}));
+  assert.equal(gate.remaining(),8000);
+  await gate.run(async()=>({status:429}));
+  assert.equal(sleeps[0],8000);assert.equal(gate.remaining(),10000);
+  await gate.run(async()=>({status:429,retryAfter:"120"}));
+  await assert.rejects(()=>gate.wait(),{status:429,code:"RATE_LIMITED"});
+  assert.equal(gate.remaining(),120000);
+});
+test("identical requests share an in-flight request and cache, independent subscriber cancellation",async()=>{
+  let now=0,count=0,resolve;
+  const gate=createKazuApiTraffic({now:()=>now,sleep:async ms=>{now+=ms},makeAbort:abort});
+  const request=()=>{count++;return new Promise(r=>{resolve=r})};
+  const a=new AbortController(),b=new AbortController();
+  const first=gate.cached("x",1000,request,a.signal);
+  const rejection=assert.rejects(first,{name:"AbortError"});
+  const second=gate.cached("x",1000,request,b.signal);
+  await Promise.resolve();a.abort();resolve({items:[1]});
+  await rejection;assert.deepEqual(await second,{items:[1]});assert.equal(count,1);
+  assert.deepEqual(await gate.cached("x",1000,request),{items:[1]});assert.equal(count,1);
+  now+=1001;const third=gate.cached("x",1000,request);await Promise.resolve();assert.equal(count,2);resolve({items:[2]});assert.deepEqual(await third,{items:[2]});
+  assert.equal(kazuMetadataCacheTtl("/api/search",{query:{token:"next"}}),0);
+  assert.equal(kazuMetadataCacheTtl("/api/stream/abcdefghijk"),0);
+});

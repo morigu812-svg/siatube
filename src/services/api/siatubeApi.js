@@ -1,4 +1,5 @@
 import { SIATUBE_API_ORIGIN } from "../../config/api.js";
+import { createKazuApiTraffic, kazuIsRateLimited, kazuMetadataCacheTtl, kazuRateMessage } from "./apiTrafficControl.js";
 import { guardedGet } from "../guard/guarded-request.js";
 import { redactGuardPayload, redactGuardUrl } from "../guard/guard-session.js";
 import { loadDisableTimeouts } from "../storage/settingsManager.js";
@@ -313,10 +314,18 @@ async function performGet(url, options, proxyUrl, proxyTransport) {
     };
   } else {
     const response = await fetch(proxiedRequestUrl(url, { url: proxyUrl }), options);
+    const retryAfter = response.headers?.get?.("Retry-After") || null;
+    let payload;
+    try { payload = await readJson(response, redactGuardUrl(url)); }
+    catch(error) {
+      if (Number(response.status)!==429) throw error;
+      payload = {code:"RATE_LIMITED"};
+    }
     result = {
       ok: response.ok,
       status: response.status,
-      payload: await readJson(response, redactGuardUrl(url)),
+      payload,
+      retryAfter,
       guardAction: response.headers?.get?.("X-Guard-Action") || null,
     };
   }
@@ -328,6 +337,7 @@ async function performGet(url, options, proxyUrl, proxyTransport) {
     if (result.payload?.code === "RATE_LIMITED") result.status = 429;
     result.ok = result.ok && result.status >= 200 && result.status < 300;
   }
+  if (kazuIsRateLimited(result)) { result.status=429;result.ok=false; }
   return result;
 }
 
@@ -343,6 +353,13 @@ function finalizeRequestError(error, proxyUrl, proxyTransport) {
   finalError.proxyUsed = proxyUsed;
   finalError.proxyUrl = proxyUsed ? proxyUrl : null;
   finalError.proxyTransport = proxyUsed ? proxyTransport : null;
+  if (kazuIsRateLimited(finalError)) {
+    finalError.status=429;
+    finalError.code="RATE_LIMITED";
+    finalError.connectionFailure=false;
+    finalError.message=kazuRateMessage(Math.ceil(kazuApiTraffic.remaining()/1000));
+    return finalError;
+  }
   finalError.connectionFailure = isRequestProxyLoadFailure(finalError);
 
   if (finalError.connectionFailure) {
@@ -386,24 +403,34 @@ function delay(ms, signal) {
 /**
  * Perform a GET request against the configured SiaTube origin and parse JSON.
  */
+const kazuApiTraffic = createKazuApiTraffic({sleep:delay,makeAbort:abortError});
+export function clearApiResponseCache() { kazuApiTraffic.clearCache(); }
 export async function getJson(path, options = {}) {
+  let timeout=normalizeTimeout(options.timeout);
+  try { if(loadDisableTimeouts())timeout=0; } catch {}
+  const retries=normalizeRetries(options.retries);
+  const url=buildUrl(path,options.query).toString();
+  const safeUrl=redactGuardUrl(url);
+  const proxyUrl=loadRequestProxy().url;
+  const proxyTransport=requestProxyTransport(Boolean(proxyUrl)&&loadRequestProxyJsonp());
+  const context={timeout,retries,url,safeUrl,proxyUrl,proxyTransport};
+  const request=signal=>kazuGetJsonNetwork({...options,signal},context);
+  const ttl=kazuMetadataCacheTtl(path,options);
+  if(!ttl)return request(options.signal);
+  const key=JSON.stringify([url,proxyUrl,proxyTransport,timeout,retries,options.retries===0]);
+  return kazuApiTraffic.cached(key,ttl,request,options.signal);
+}
+
+async function kazuGetJsonNetwork(options, context) {
   const {
     query = {},
     signal,
     headers = {},
     cache,
   } = options;
-  let timeout = normalizeTimeout(options.timeout);
-  try {
-    if (loadDisableTimeouts()) timeout = 0;
-  } catch {}
-  const retries = normalizeRetries(options.retries);
-  const url = buildUrl(path, query).toString();
-  const safeUrl = redactGuardUrl(url);
-  const proxyUrl = loadRequestProxy().url;
-  const proxyTransport = requestProxyTransport(
-    Boolean(proxyUrl) && loadRequestProxyJsonp(),
-  );
+  const {timeout,retries,url,safeUrl,proxyUrl,proxyTransport}=context;
+  const maxRateRetries=options.retries===0 ? 0 : 2;
+  let rateRetries=0;
 
   if (signal?.aborted) {
     throw finalizeRequestError(abortError(signal, safeUrl), proxyUrl, proxyTransport);
@@ -411,6 +438,11 @@ export async function getJson(path, options = {}) {
 
   let lastError = null;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try { await kazuApiTraffic.wait(signal); }
+    catch(error) {
+      const problem=signal?.aborted ? abortError(signal,safeUrl) : new SiaTubeApiError(error.message,{code:error.code,status:error.status,payload:error.payload,retryable:false});
+      throw finalizeRequestError(problem,proxyUrl,proxyTransport);
+    }
     const controller = new AbortController();
     let timedOut = false;
     let timeoutId = null;
@@ -425,7 +457,7 @@ export async function getJson(path, options = {}) {
     }
 
     try {
-      const send = (targetUrl, overrides = {}) => performGet(targetUrl, {
+      const send = (targetUrl, overrides = {}) => kazuApiTraffic.run(() => performGet(targetUrl, {
         method: "GET",
         headers: {
           Accept: "application/json",
@@ -435,7 +467,7 @@ export async function getJson(path, options = {}) {
         redirect: "follow",
         ...(overrides.cache || cache ? { cache: overrides.cache || cache } : {}),
         signal: overrides.signal || controller.signal,
-      }, proxyUrl, proxyTransport);
+      }, proxyUrl, proxyTransport),overrides.signal || controller.signal);
       const response = await guardedGet(url, {
         send,
         signal: controller.signal,
@@ -462,6 +494,7 @@ export async function getJson(path, options = {}) {
         lastError = new SiaTubeApiError(cause.message, {
           code: cause.code,
           status: cause.status,
+          payload: cause.payload,
           url: safeUrl,
           retryable: cause.retryable === true,
         });
@@ -478,13 +511,18 @@ export async function getJson(path, options = {}) {
       if (signal) signal.removeEventListener("abort", onExternalAbort);
     }
 
+    if (kazuIsRateLimited(lastError)) {
+      if (!lastError.retryable || rateRetries>=maxRateRetries) throw finalizeRequestError(lastError,proxyUrl,proxyTransport);
+      rateRetries++;
+      // Independent bounded rate-limit retry budget. The shared gate respects
+      // Retry-After and prevents every caller from immediately retrying.
+      attempt--;
+      continue;
+    }
     if (!lastError.retryable || attempt >= retries) {
       throw finalizeRequestError(lastError, proxyUrl, proxyTransport);
     }
-    const retryAfter = Number(lastError.payload?.retryAfter);
-    const retryDelay = lastError.status === 429 && Number.isFinite(retryAfter) && retryAfter >= 0
-      ? retryAfter * 1_000 + Math.floor(Math.random() * 251)
-      : RETRY_DELAY_MS * (attempt + 1);
+    const retryDelay = RETRY_DELAY_MS * (attempt + 1);
     try {
       await delay(retryDelay, signal);
     } catch (cause) {

@@ -69,6 +69,7 @@ export default {
       continuationToken: null,
       loadMoreError: null,
       searchSequence: 0,
+      searchController: null,
     };
   },
   watch: {
@@ -81,6 +82,8 @@ export default {
           this.fetchSearchResults(newQuery);
         } else {
           this.searchSequence += 1;
+          this.searchController?.abort();
+          this.searchController=null;
           this.videos = [];
           this.continuationToken = null;
           this.loading = false;
@@ -92,9 +95,14 @@ export default {
       },
     },
   },
+  beforeUnmount() { this.searchSequence++;this.searchController?.abort();this.searchController=null; },
   methods: {
     async fetchSearchResults(q, { append = false, token = null } = {}) {
+      if (append && this.loadingMore) return;
       const sequence = append ? this.searchSequence : ++this.searchSequence;
+      this.searchController?.abort();
+      const controller=new AbortController();
+      this.searchController=controller;
       // 通常の検索呼び出しか再試行かでフラグ設定
       if (append) this.loadingMore = true;
       else if (!this.retrying) this.loading = true;
@@ -107,7 +115,7 @@ export default {
       }
 
       try {
-        const data = await searchSiaTube({ query: token ? "" : q, token });
+        const data = await searchSiaTube({ query: token ? "" : q, token }, {signal:controller.signal});
         if (sequence !== this.searchSequence) return;
 
         const cachedTrend = getCachedTrendData();
@@ -129,20 +137,22 @@ export default {
         }
         this.continuationToken = data?.continuationToken || null;
       } catch (e) {
+        if(controller.signal.aborted || e?.name==="AbortError")return;
         console.warn("fetchSearchResults error:", e);
         if (sequence === this.searchSequence) {
           if (append) {
-            this.loadMoreError = e?.connectionFailure
+            this.loadMoreError = (e?.connectionFailure || e?.status===429)
               ? e.message
               : "検索結果の追加取得に失敗しました";
           } else {
-            this.error = e?.connectionFailure
+            this.error = (e?.connectionFailure || e?.status===429)
               ? e.message
               : "検索APIの取得に失敗しました";
           }
           if (!append) this.videos = [];
         }
       } finally {
+        if(this.searchController===controller)this.searchController=null;
         if (sequence === this.searchSequence) {
           this.loading = false;
           this.loadingMore = false;

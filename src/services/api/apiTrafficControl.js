@@ -1,0 +1,138 @@
+export function kazuIsRateLimited(value) {
+  return Number(value?.status) === 429 || value?.code === "RATE_LIMITED" || value?.payload?.code === "RATE_LIMITED";
+}
+export function kazuRetryAfterMs(value,now = Date.now()) {
+  const delays = [];
+  for (const raw of [value?.retryAfter,value?.payload?.retryAfter]) {
+    if (raw === undefined || raw === null || String(raw).trim() === "") continue;
+    const seconds = Number(raw);
+    if (Number.isFinite(seconds) && seconds >= 0) delays.push(seconds*1000);
+    else if (typeof raw === "string") {
+      const date = Date.parse(raw);
+      if (Number.isFinite(date)) delays.push(Math.max(0,date-now));
+    }
+  }
+  return delays.length ? Math.max(1000,...delays) : null;
+}
+export function kazuRateMessage(seconds) {
+  return "配信元の通信制限中です。約"+Math.max(1,Math.ceil(seconds))+"秒後に再試行してください。";
+}
+export function createKazuApiTraffic({
+  now = Date.now, sleep, makeAbort, makeController = () => new AbortController(),
+  maxConcurrent = 2, maxWait = 60000, cacheLimit = 12,
+}) {
+  let cooldownUntil = 0, consecutiveLimits = 0, active = 0;
+  const waiting = [], cache = new Map(), flights = new Map();
+  const remaining = () => Math.max(0,cooldownUntil-now());
+  function record(value) {
+    if (kazuIsRateLimited(value)) {
+      const prescribed = kazuRetryAfterMs(value,now());
+      const fallback = Math.min(60000,5000*2**Math.min(consecutiveLimits,4));
+      consecutiveLimits++;
+      cooldownUntil = Math.max(cooldownUntil,now()+(prescribed ?? fallback));
+    } else if (value?.ok && remaining() === 0) consecutiveLimits = 0;
+  }
+  function waitError() {
+    const seconds = Math.max(1,Math.ceil(remaining()/1000));
+    return Object.assign(new Error(kazuRateMessage(seconds)),{code:"RATE_LIMITED",status:429,retryable:false,payload:{retryAfter:seconds}});
+  }
+  async function wait(signal) {
+    if (signal?.aborted) throw makeAbort(signal);
+    const start = now();
+    while (remaining() > 0) {
+      const ms = remaining();
+      if (ms > maxWait-(now()-start)) throw waitError();
+      await sleep(ms,signal);
+      if (signal?.aborted) throw makeAbort(signal);
+    }
+  }
+  function drain() {
+    while (active < maxConcurrent && waiting.length) {
+      const job = waiting.shift();
+      job.signal?.removeEventListener("abort",job.abort);
+      if (job.signal?.aborted) { job.reject(makeAbort(job.signal)); continue; }
+      active++;
+      let released = false;
+      job.resolve(() => { if (!released) { released=true;active--;drain(); } });
+    }
+  }
+  function acquire(signal) {
+    if (signal?.aborted) return Promise.reject(makeAbort(signal));
+    return new Promise((resolve,reject)=>{
+      const job={signal,resolve,reject,abort:null};
+      job.abort=()=>{
+        const index=waiting.indexOf(job);
+        if(index>=0)waiting.splice(index,1);
+        signal?.removeEventListener("abort",job.abort);
+        reject(makeAbort(signal));
+      };
+      waiting.push(job);
+      signal?.addEventListener("abort",job.abort,{once:true});
+      drain();
+    });
+  }
+  async function run(send,signal) {
+    const release=await acquire(signal);
+    try {
+      await wait(signal);
+      if (signal?.aborted) throw makeAbort(signal);
+      let value;
+      try { value=await send(); }
+      catch(error) { if(kazuIsRateLimited(error))record(error);throw error; }
+      record(value);
+      return value;
+    } finally { release(); }
+  }
+  function cached(key,ttl,request,signal) {
+    if (signal?.aborted) return Promise.reject(makeAbort(signal));
+    for (const [k,v] of cache) if(v.expires<=now())cache.delete(k);
+    const hit=cache.get(key);
+    if(hit){cache.delete(key);cache.set(key,hit);return Promise.resolve(hit.value);}
+    let flight=flights.get(key);
+    if(!flight){
+      flight={controller:makeController(),users:0,done:false,promise:null};
+      const current=flight;
+      flight.promise=Promise.resolve().then(()=>{
+        if(current.controller.signal.aborted)throw makeAbort(current.controller.signal);
+        return request(current.controller.signal);
+      }).then(value=>{
+        if(!current.controller.signal.aborted && flights.get(key)===current){
+          cache.set(key,{value,expires:now()+ttl});
+          while(cache.size>cacheLimit)cache.delete(cache.keys().next().value);
+        }
+        return value;
+      }).finally(()=>{
+        current.done=true;
+        if(flights.get(key)===current)flights.delete(key);
+      });
+      flights.set(key,flight);
+    }
+    flight.users++;
+    return new Promise((resolve,reject)=>{
+      let finished=false;
+      function finish(fn,value){
+        if(finished)return;
+        finished=true;signal?.removeEventListener("abort",onAbort);
+        flight.users--;
+        if(!flight.done && flight.users===0){
+          if(flights.get(key)===flight)flights.delete(key);
+          flight.controller.abort();
+        }
+        fn(value);
+      }
+      const onAbort=()=>finish(reject,makeAbort(signal));
+      signal?.addEventListener("abort",onAbort,{once:true});
+      flight.promise.then(value=>finish(resolve,value),error=>finish(reject,error));
+      if(signal?.aborted)onAbort();
+    });
+  }
+  return {run,wait,remaining,cached,clearCache:()=>cache.clear()};
+}
+export function kazuMetadataCacheTtl(path,options={}) {
+  const query=options.query || {};
+  if(options.cache && options.cache!=="default" || Object.keys(options.headers || {}).length ||
+     query.raw || query.token || query.continuation || path.includes("====token"))return 0;
+  if(path==="/api/search" || path==="/api/suggest/")return 300000;
+  if(path.startsWith("/api/video/"))return 120000;
+  return 0;
+}
