@@ -38,7 +38,7 @@
       aria-label="トップページへ戻る"
     >
       <span class="brand-play-icon" aria-hidden="true"></span>
-      <span class="brand-name">KazuTube</span>
+      <span class="brand-name">Kazu Tube <small>for LINK BASE</small></span>
     </button>
     <form
       @submit.prevent="submitSearch"

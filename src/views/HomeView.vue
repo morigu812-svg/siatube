@@ -23,7 +23,7 @@
       />
     </main>
     <footer class="footer">
-      <p style="margin-block-start: 1px; color: var(--text-primary);">KazuTube</p>
+      <p style="margin-block-start: 1px; color: var(--text-primary);">Kazu Tube for LINK BASE</p>
       <p style="color: var(--text-primary);">
         <a href="https://github.com/morigu812-svg/siatube" target="_blank" rel="noopener noreferrer">GitHub</a>
       </p>
@@ -73,7 +73,7 @@ export default {
     },
   },
   created() {
-    document.title = "KazuTube - ホーム";
+    document.title = "Kazu Tube for LINK BASE - ホーム";
     this.fetchTrendData();
   },
   methods: {

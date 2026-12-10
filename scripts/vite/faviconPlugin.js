@@ -14,8 +14,8 @@ export function faviconPlugin() {
       order: "pre",
       handler(html) {
         const manifest = {
-          name: "KazuTube",
-          short_name: "KazuTube",
+          name: "Kazu Tube for LINK BASE",
+          short_name: "Kazu Tube for LINK BASE",
           icons: [192, 512].map((size) => ({
             src: readFavicon(`android-chrome-${size}x${size}.txt`),
             sizes: `${size}x${size}`,

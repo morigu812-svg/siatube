@@ -576,3 +576,7 @@ html body #app :is(.kazu-skeleton-content,.kazu-player-placeholder,.kazu-inline-
 @media(prefers-reduced-transparency:reduce) {
   html body #app :is(.sidebar,.sidebar.compact-mode,.sidebar.hidden-mode,.sidebar.hidden-mode.is-open,.sidebar.watch-sidebar,.header-wrapper,.settings-modal) {background:#173b70!important;}
 }
+
+html body .brand-name{display:flex!important;flex-direction:column;align-items:flex-start;gap:2px;white-space:nowrap;text-align:left;line-height:1!important;font-size:18px!important}
+html body .brand-name small{display:block;font-size:9px;font-weight:650;letter-spacing:.025em;line-height:1;opacity:.85}
+@media(max-width:789px){html body .brand-name{font-size:14px!important;gap:2px}html body .brand-name small{font-size:8px}}
