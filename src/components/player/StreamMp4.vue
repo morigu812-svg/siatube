@@ -2,7 +2,7 @@
   <div style="position:relative;aspect-ratio:16/9;background:#000;color:#fff;display:grid;place-items:center;overflow:hidden">
     <PlayerLoading v-if="state.phase === 'request'">
       <span style="position:relative;z-index:2;color:#fff;font-size:15px;font-weight:600;text-align:center">MP4（360p）配信URLを取得中… {{ state.elapsed }}秒</span>
-      <small style="color:#fff;text-align:center">サーバーの応答待ち・v2.2.28</small>
+      <small style="color:#fff;text-align:center">サーバーの応答待ち・v2.2.29</small>
       <button type="button" style="pointer-events:auto;border:1px solid #ffffff70;background:#fff;color:#111;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer" @click="retry">取得し直す</button>
     </PlayerLoading>
     <div v-else-if="state.phase === 'error'" role="alert" style="padding:16px;text-align:center">
@@ -20,14 +20,12 @@
         @error="mediaError" @ended="ended" />
       <div v-if="state.phase === 'manual' || (!state.hasPlayed && state.phase !== 'ready')" style="position:absolute;inset:0;z-index:2;display:grid;place-items:center;pointer-events:none">
         <div role="status" style="display:grid;gap:8px;justify-items:center;padding:12px 20px;background:rgba(0,0,0,.75);color:#fff;border-radius:12px;font-size:14px;font-variant-numeric:tabular-nums">
-          <span>{{ state.phase === 'manual' ? '再生ボタンを押してください' : state.percent === null ? 'MP4データを読み込み中…' : '読み込み ' + state.percent.toFixed(1) + '%' }}</span>
+          <span>{{ state.phase === 'manual' ? '再生ボタンを押してください' : 'MP4データを読み込み中…' }}</span>
           <small v-if="state.phase !== 'manual'">候補 {{ state.index }}/{{ state.count }}・{{ state.elapsed }}秒</small>
-          <progress v-if="state.phase !== 'manual'" max="100" :value="state.percent" aria-label="動画のバッファ済み割合" style="width:min(180px,45vw);height:6px;accent-color:#fff" />
           <button type="button" style="pointer-events:auto;border:1px solid #ffffff70;background:#fff;color:#111;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer" @click="playNow">再生する</button>
           <button type="button" style="pointer-events:auto;border:1px solid #ffffff70;background:#fff;color:#111;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer" @click="retry">再取得</button>
         </div>
       </div>
-      <span v-else-if="state.percent !== null || state.phase === 'waiting'" style="position:absolute;top:10px;right:10px;z-index:3;padding:5px 10px;background:rgba(0,0,0,.65);color:#fff;border-radius:8px;font-size:12px;pointer-events:none;font-variant-numeric:tabular-nums">{{ state.phase === 'waiting' ? 'バッファリング中' : '読み込み' }}{{ state.percent === null ? '' : ' ' + state.percent.toFixed(1) + '%' }}</span>
     </template>
   </div>
 </template>
