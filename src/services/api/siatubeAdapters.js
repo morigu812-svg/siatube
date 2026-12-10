@@ -419,11 +419,15 @@ export function normalizeDownloadStreams(data) {
   return { muxed, audio, video, hls };
 }
 
-export function selectMp4Download360(data) {
-  return normalizeDownloadStreams(data).muxed.find((item) =>
+export function selectMp4Download360Candidates(data) {
+  return normalizeDownloadStreams(data).muxed.filter((item) =>
     !item.isM3u8 && item.hasVideo && item.hasAudio &&
-    (Number(item.height) === 360 || /^360p$/i.test(item.formatNote || "") || /x360$/i.test(item.resolution || "")) &&
+    (Number(item.height) === 360 || /^360p$/i.test(String(item.formatNote || "").trim()) ||
+      /(?:x\s*360|^360p)$/i.test(String(item.resolution || "").trim())) &&
     (String(item.ext || "").toLowerCase() === "mp4" || /^video\/mp4(?:;|$)/i.test(item.mimeType || "")) &&
     /^https:\/\//i.test(item.url)
-  ) || null;
+  );
+}
+export function selectMp4Download360(data) {
+  return selectMp4Download360Candidates(data)[0] || null;
 }
