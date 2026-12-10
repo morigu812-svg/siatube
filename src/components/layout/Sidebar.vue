@@ -8,6 +8,11 @@
         <span class="sidebar-label">ホーム</span>
       </router-link>
       
+      <router-link to="/shorts" class="sidebar-item" :class="{ active: isActive('/shorts') }">
+        <span class="sidebar-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M17.7 2.6a4.6 4.6 0 0 1 3.6 8.3l-2.5 1.4a4.6 4.6 0 0 1-.1 8l-6.4 3a4.6 4.6 0 0 1-4-8.3l2.5-1.4a4.6 4.6 0 0 1 .1-8l6.8-3z" transform="translate(-1 -1) scale(.94)"/><path d="M10 8.5v7l6-3.5z" fill="var(--bg-primary)"/></svg></span>
+        <span class="sidebar-label">ショート</span>
+      </router-link>
+
       <router-link to="/subscriptions" class="sidebar-item" :class="{ active: isActive('/subscriptions') }">
         <span class="sidebar-icon">
           <span class="yt-icon-shape style-scope yt-icon ytSpecIconShapeHost"><div style="width: 100%; height: 100%; display: block; fill: currentcolor;"><svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true" style="pointer-events: none; display: inherit; width: 100%; height: 100%;"><path d="M18 1H6a2 2 0 00-2 2h16a2 2 0 00-2-2Zm3 4H3a2 2 0 00-2 2v13a2 2 0 002 2h18a2 2 0 002-2V7a2 2 0 00-2-2ZM3 20V7h18v13H3Zm13-6.5L10 10v7l6-3.5Z"></path></svg></div></span>

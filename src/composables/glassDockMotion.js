@@ -21,10 +21,11 @@ export function mountGlassDockMotion(nav) {
   const doc = nav?.ownerDocument, win = doc?.defaultView;
   if (!nav || !win?.requestAnimationFrame || !win.MutationObserver) return () => {};
   const items = Array.from(nav.querySelectorAll(".sidebar-item"));
-  if (items.length !== 5) return () => {};
+  if (!items.length) return () => {};
+  const lastIndex = items.length - 1;
   const reduced = win.matchMedia?.("(prefers-reduced-motion: reduce)");
   const selected = () => doc.body.classList.contains("settings-modal-open")
-    ? 4 : items.findIndex(item => item.classList.contains("active"));
+    ? lastIndex : items.findIndex(item => item.classList.contains("active"));
   const still = position => ({ position, velocity: 0 });
   let active = selected(), target = Math.max(0, active);
   let x = still(target), press = still(0), opacity = still(active >= 0 ? 1 : 0);
@@ -33,7 +34,7 @@ export function mountGlassDockMotion(nav) {
   let disposed = false;
   function paint() {
     const shape = glassDockShape(x.velocity, press.position);
-    nav.style.setProperty("--kg-lens-offset", (glassClamp(x.position, -0.08, 4.08) * 100).toFixed(3) + "%");
+    nav.style.setProperty("--kg-lens-offset", (glassClamp(x.position, -0.08, lastIndex + 0.08) * 100).toFixed(3) + "%");
     nav.style.setProperty("--kg-lens-scale-x", shape.x.toFixed(4));
     nav.style.setProperty("--kg-lens-scale-y", shape.y.toFixed(4));
     nav.style.setProperty("--kg-lens-opacity", String(glassClamp(opacity.position, 0, 1)));
@@ -80,7 +81,7 @@ export function mountGlassDockMotion(nav) {
     const bounds = items[pressedIndex]?.getBoundingClientRect();
     if (!bounds?.width) return;
     const offset = glassClamp((event.clientX - bounds.left - bounds.width / 2) / bounds.width, -0.14, 0.14);
-    target = glassClamp(pressedIndex + offset, 0, 4);
+    target = glassClamp(pressedIndex + offset, 0, lastIndex);
     wake();
   }
   function down(event) {
