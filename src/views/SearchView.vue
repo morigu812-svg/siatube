@@ -48,7 +48,7 @@ import VideoList from "@/components/video/VideoList.vue";
 import { search as searchSiaTube } from "@/services/api/siatubeApi.js";
 import { normalizeSearchItems } from "@/services/api/siatubeAdapters.js";
 import { getCachedTrendData, applySharedTrendThumbnails } from "@/services/media/sharedTrendData.js";
-import { kazuPreferJpeg360 } from "@/services/media/thumbnailQuality.js";
+import { kazuPreferWebp } from "@/services/media/thumbnailQuality.js";
 
 export default {
   components: { VideoList },
@@ -119,7 +119,7 @@ export default {
         if (sequence !== this.searchSequence) return;
 
         const cachedTrend = getCachedTrendData();
-        const incoming = kazuPreferJpeg360(applySharedTrendThumbnails(normalizeSearchItems(data?.items), cachedTrend));
+        const incoming = kazuPreferWebp(applySharedTrendThumbnails(normalizeSearchItems(data?.items), cachedTrend));
         if (append) {
           const seen = new Set(
             this.videos.map((item) => `${item.type}:${item.id}:${item.playlistId || ""}`)

@@ -23,7 +23,7 @@
       <div class="playlists-grid">
         <div v-for="pl in playlists" :key="pl.id" class="playlist-card" @click="select(pl)">
           <div class="pl-thumb">
-            <img v-if="pl.thumbnail" :src="normalizeKazuImageSource(pl.thumbnail)" @load="onKazuThumbnailLoad" @error="restoreKazuThumbnail" loading="lazy" />
+            <img v-if="kazuVideoWebpSource(kazuPlaylistWebpItem(pl))" :src="kazuVideoWebpSource(kazuPlaylistWebpItem(pl))" @load="kazuRelatedWebpLoad($event,kazuPlaylistWebpItem(pl))" @error="kazuRelatedWebpError($event,kazuPlaylistWebpItem(pl))" loading="lazy" />
             <div v-else class="pl-placeholder">{{ pl.name.charAt(0) || 'P' }}</div>
             
             <div class="pl-overlay">
@@ -63,8 +63,8 @@
           <div class="detail-sidebar">
             <div class="sidebar-content">
               <div class="detail-thumb">
-                <img v-if="selected.items?.[0]?.thumbnail"
-                     :src="normalizeKazuImageSource(selected.items[0].thumbnail)" @load="onKazuThumbnailLoad" @error="restoreKazuThumbnail" />
+                <img v-if="kazuVideoWebpSource(selected.items?.[0])"
+                     :src="kazuVideoWebpSource(selected.items?.[0])" @load="kazuRelatedWebpLoad($event,selected.items[0])" @error="kazuRelatedWebpError($event,selected.items[0])" />
                 <div v-else class="detail-placeholder">{{ selected.name.charAt(0) }}</div>
               </div>
               
@@ -90,7 +90,7 @@
                 <div class="index-number">{{ index + 1 }}</div>
                 
                 <div class="item-thumb-wrapper" @click="playVideoDirect(item.id)">
-                  <img v-if="item.thumbnail" :src="normalizeKazuImageSource(item.thumbnail)" @load="onKazuThumbnailLoad" @error="restoreKazuThumbnail" class="item-thumb" />
+                  <img v-if="kazuVideoWebpSource(item)" :src="kazuVideoWebpSource(item)" @load="kazuRelatedWebpLoad($event,item)" @error="kazuRelatedWebpError($event,item)" class="item-thumb" />
                   <div v-else class="item-thumb-placeholder"></div>
                 </div>
 
@@ -119,6 +119,7 @@
 </template>
 
 <script setup>
+import { kazuVideoWebpSource, kazuPlaylistWebpItem, kazuRelatedWebpLoad, kazuRelatedWebpError } from "@/services/media/thumbnailQuality.js";
 import { normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbnail } from "@/services/media/thumbnailDisplay.js";
 import { ref, onMounted } from 'vue';
 import { getPlaylists, createPlaylist as createPl, deletePlaylist as deletePl, getPlaylistById, removeVideoFromPlaylist } from '@/services/storage/playlistManager.js';

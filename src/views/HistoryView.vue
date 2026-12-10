@@ -26,11 +26,11 @@
       >
         <div class="thumbnail-wrapper">
           <img
-            :src="normalizeKazuImageSource(video.thumbnail || 'https://via.placeholder.com/320x180?text=No+Image')"
-            @load="onKazuThumbnailLoad"
+            :src="kazuVideoWebpSource(video)"
+            @load="kazuRelatedWebpLoad($event, video)"
             :alt="video.title"
             class="thumbnail"
-            @error="restoreKazuThumbnail($event) || onImageError($event)"
+            @error="kazuRelatedWebpError($event, video)"
           />
         </div>
 
@@ -57,6 +57,7 @@
 </template>
 
 <script setup>
+import { kazuVideoWebpSource, kazuRelatedWebpLoad, kazuRelatedWebpError } from "@/services/media/thumbnailQuality.js";
 import { normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbnail } from "@/services/media/thumbnailDisplay.js";
 import { ref, onMounted, computed, inject } from 'vue';
 import { useRouter } from 'vue-router';
@@ -120,10 +121,6 @@ const watchVideo = (videoId) => {
     path: '/watch',
     query: { v: videoId }
   });
-};
-
-const onImageError = (event) => {
-  event.target.src = 'https://via.placeholder.com/320x180?text=No+Image';
 };
 
 onMounted(() => {

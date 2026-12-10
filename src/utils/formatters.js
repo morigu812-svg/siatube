@@ -1,4 +1,4 @@
-import { resolveThumbnailSource } from "../services/network/thumbnailSource.js";
+import { kazuNativeWebpUrl } from "../services/media/thumbnailQuality.js";
 
 /**
  * ISO 8601形式の動画時間をMM:SSまたはHH:MM:SS形式に変換
@@ -77,5 +77,5 @@ export function formatViewCount(num) {
  * YouTube動画のサムネイル画像URLを取得
  */
 export function getPrimaryThumbnail(id) {
-  return resolveThumbnailSource(id);
+  return kazuNativeWebpUrl(id);
 }

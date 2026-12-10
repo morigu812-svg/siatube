@@ -6,7 +6,7 @@
           :videoId="videoId"
           :videoTitle="title"
           :videoArtist="video?.author?.name || ''"
-          :videoThumbnail="video?.thumbnail || ''"
+          :videoThumbnail="webpVideoThumbnail"
           :streamType="resolvedStreamType"
           @ended="onPlayerEnded"
           @play-autoplay-candidate="onPlayAutoplayCandidate"
@@ -538,7 +538,7 @@
 
 <script>
 import { video as fetchVideo } from "@/services/api/siatubeApi.js";
-import { resolveThumbnailSource } from "@/services/network/thumbnailSource.js";
+import { kazuVideoWebpSource, kazuNativeWebpUrl } from "@/services/media/thumbnailQuality.js";
 import { addVideoToHistory } from "@/services/storage/historyManager.js";
 import PlaylistComponent from "@/components/playlist/Playlist.vue";
 import Comment from "@/components/video/Comment.vue";
@@ -641,6 +641,9 @@ export default {
           ?.iconType || ""
       );
     },
+    webpVideoThumbnail() {
+      return kazuVideoWebpSource({...this.video,videoId:this.videoId});
+    },
     authorThumbnailUrl() {
       const author = this.video?.author;
       if (!author) return "情報なし";
@@ -694,7 +697,8 @@ export default {
         if (item.type === "playlist") {
           return {
             type: item.type,
-            base64imge: item.thumbnail || item.thumbnailUrl || item.thumbnails?.[0]?.url || item.thumbnails?.medium?.url || item.thumbnails?.standard?.url || "",
+            base64imge: kazuVideoWebpSource(item),
+            thumbnails: item.thumbnails,
             badge: "",
             title: item.title || "",
             metadataRow1: "再生リスト",
@@ -708,7 +712,8 @@ export default {
         } else {
           return {
             type: item.type,
-            base64imge: item.thumbnail || item.thumbnailUrl || item.thumbnails?.[0]?.url || item.thumbnails?.medium?.url || item.thumbnails?.standard?.url || "",
+            base64imge: kazuVideoWebpSource(item),
+            thumbnails: item.thumbnails,
             badge: item.badge || "",
             title: item.title || "",
             metadataRow1: item.channelName || "",
@@ -1020,7 +1025,7 @@ export default {
             views: data.views,
             author: data.author,
             description: data.description,
-            thumbnail: data.thumbnail,
+            thumbnail: kazuVideoWebpSource({...data,videoId:id}),
           });
           if (sequence !== this.videoRequestSequence || id !== this.videoId) return;
         } catch (historyError) {
@@ -1053,7 +1058,7 @@ export default {
       this.fetchVideoData(this.videoId);
     },
     getPrimaryThumbnail(id) {
-      return resolveThumbnailSource(id);
+      return kazuNativeWebpUrl(id);
     },
     onImageError(event) {
       event.target.style.display = "none";

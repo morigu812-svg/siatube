@@ -128,6 +128,7 @@
                   v-if="featureImage && !featureImageFailed"
                   :src="featureImage"
                   :alt="topVideo.title"
+                  @load="handleFeatureImageLoad"
                   @error="handleFeatureImageError"
                 />
                 <div v-else class="feature-placeholder" aria-hidden="true">▶</div>
@@ -426,13 +427,13 @@
 </template>
 
 <script setup>
+import { kazuVideoWebpSource, kazuVideoWebpSources, kazuAdvanceWebp, kazuWebpPlaceholder } from "@/services/media/thumbnailQuality.js";
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import ChannelContentCard from "@/components/channel/ChannelContentCard.vue";
 import VideoList from "@/components/playlist/Playlist.vue";
 import { channel as fetchChannel } from "@/services/api/siatubeApi.js";
 import { normalizeChannel } from "@/services/api/siatubeAdapters.js";
-import { resolveThumbnailSource } from "@/services/network/thumbnailSource.js";
 import subscriptionManager from "@/services/storage/subscriptionManager.js";
 
 const props = defineProps({ channelId: String });
@@ -540,13 +541,7 @@ const tabs = computed(() => {
   return result;
 });
 
-const featureImage = computed(() =>
-  topVideo.value?.thumbnail ||
-  topVideo.value?.thumbnailUrl ||
-  (topVideo.value?.videoId
-    ? resolveThumbnailSource(topVideo.value.videoId)
-    : "")
-);
+const featureImage = computed(() => kazuVideoWebpSource(topVideo.value));
 const topVideoMeta = computed(() => {
   const title = plainText(topVideo.value?.title).replace(/\s+/g, " ").toLocaleLowerCase();
   return [topVideo.value?.author, topVideo.value?.viewCount, topVideo.value?.published]
@@ -755,24 +750,11 @@ function reloadChannel() {
   fetchChannelInfo(effectiveId.value);
 }
 
+function handleFeatureImageLoad(event) {
+  if (kazuWebpPlaceholder(event.target, topVideo.value?.videoId)) handleFeatureImageError(event);
+}
 function handleFeatureImageError(event) {
-  const element = event.currentTarget;
-  const urlFallback = topVideo.value?.thumbnailUrl;
-  const thumbnailFallback = topVideo.value?.videoId
-    ? resolveThumbnailSource(topVideo.value.videoId)
-    : "";
-
-  if (urlFallback && element.src !== urlFallback && element.dataset.urlFallback !== "true") {
-    element.dataset.urlFallback = "true";
-    element.src = urlFallback;
-    return;
-  }
-  if (thumbnailFallback && element.src !== thumbnailFallback && element.dataset.thumbnailFallback !== "true") {
-    element.dataset.thumbnailFallback = "true";
-    element.src = thumbnailFallback;
-    return;
-  }
-  featureImageFailed.value = true;
+  if (!kazuAdvanceWebp(event.currentTarget, kazuVideoWebpSources(topVideo.value))) featureImageFailed.value = true;
 }
 
 onMounted(() => {

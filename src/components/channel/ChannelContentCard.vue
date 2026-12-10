@@ -105,7 +105,7 @@
           <img
             v-if="primaryImage && !imageFailed"
             :src="normalizeKazuImageSource(primaryImage)"
-            @load="onKazuThumbnailLoad"
+            @load="handleThumbnailLoad"
             :alt="item.title || 'コンテンツのサムネイル'"
             class="thumbnail"
             loading="lazy"
@@ -168,10 +168,10 @@
 </template>
 
 <script setup>
+import { kazuVideoWebpSource, kazuVideoWebpSources, kazuAdvanceWebp, kazuWebpPlaceholder } from "@/services/media/thumbnailQuality.js";
 import { normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbnail } from "@/services/media/thumbnailDisplay.js";
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
-import { resolveThumbnailSource } from "@/services/network/thumbnailSource.js";
 
 const props = defineProps({
   item: {
@@ -194,15 +194,9 @@ const postExpanded = ref(false);
 const isPost = computed(() => props.item.type === "post");
 const isPlaylist = computed(() => props.item.type === "playlist");
 const isShort = computed(() => props.item.type === "short");
-const primaryImage = computed(
-  () => props.item.thumbnail || props.item.thumbnailUrl || fallbackThumbnail.value
-);
+const primaryImage = computed(() => kazuVideoWebpSource(props.item));
 const authorIcon = computed(() => props.item.icon || props.item.iconUrl || "");
 const authorInitial = computed(() => (props.item.author || "C").trim().slice(0, 1).toUpperCase());
-const fallbackThumbnail = computed(() =>
-  props.item.videoId ? resolveThumbnailSource(props.item.videoId) : ""
-);
-
 const internalPath = computed(() => {
   if (isPlaylist.value && props.item.playlistId) {
     return `/playlist?list=${encodeURIComponent(props.item.playlistId)}`;
@@ -294,22 +288,11 @@ function plainText(value) {
     .trim();
 }
 
+function handleThumbnailLoad(event) {
+  if (kazuWebpPlaceholder(event.target, props.item.videoId)) handleThumbnailError(event);
+}
 function handleThumbnailError(event) {
-  const element = event.currentTarget;
-  const urlFallback = props.item.thumbnailUrl;
-  const thumbnailFallback = fallbackThumbnail.value;
-
-  if (urlFallback && element.src !== urlFallback && element.dataset.urlFallback !== "true") {
-    element.dataset.urlFallback = "true";
-    element.src = urlFallback;
-    return;
-  }
-  if (thumbnailFallback && element.src !== thumbnailFallback && element.dataset.thumbnailFallback !== "true") {
-    element.dataset.thumbnailFallback = "true";
-    element.src = thumbnailFallback;
-    return;
-  }
-  imageFailed.value = true;
+  if (!kazuAdvanceWebp(event.currentTarget, kazuVideoWebpSources(props.item))) imageFailed.value = true;
 }
 
 function hideBrokenImage(event) {

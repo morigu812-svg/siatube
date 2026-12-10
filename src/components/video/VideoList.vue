@@ -96,7 +96,7 @@
 
 <script>
 import { normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbnail } from "@/services/media/thumbnailDisplay.js";
-import { kazuJpegPlaceholder, kazuVideoJpegSources, kazuAdvanceJpeg } from "@/services/media/thumbnailQuality.js";
+import { kazuWebpPlaceholder, kazuVideoWebpSources, kazuAdvanceWebp } from "@/services/media/thumbnailQuality.js";
 import {
   formatDuration,
   formatPublishedAt,
@@ -142,7 +142,7 @@ export default {
   methods: {
     thumbnailSource(video) {
       if (video.type === "channel") return this.normalizeKazuImageSource(video.channelIcon || video.icon || "");
-      return kazuVideoJpegSources(video,this.sequentialThumbnails)[0];
+      return kazuVideoWebpSources(video,this.sequentialThumbnails)[0];
     },
     onOrderedThumbnailLoad(event, index) {
       if (this.sequentialThumbnails &&
@@ -150,7 +150,7 @@ export default {
            (index !== this.thumbnailCursor && index >= this.thumbnailFinished))) return;
       const video = this.videos[index];
       if (video && video.type !== "channel" &&
-          kazuJpegPlaceholder(event.target,video.videoId || video.id)) {
+          kazuWebpPlaceholder(event.target,video.videoId || video.id)) {
         this.onOrderedThumbnailError(event,video,index);
         return;
       }
@@ -208,7 +208,7 @@ export default {
       if (video.type === "channel") {
         if (!this.sequentialThumbnails) { this.onChannelIconError(event); return; }
       } else {
-        if (kazuAdvanceJpeg(event.target,kazuVideoJpegSources(video,this.sequentialThumbnails))) return;
+        if (kazuAdvanceWebp(event.target,kazuVideoWebpSources(video,this.sequentialThumbnails))) return;
       }
       if (!this.sequentialThumbnails) return;
       if (index < this.thumbnailFinished) this.thumbnailFailed.push(index);

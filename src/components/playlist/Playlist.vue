@@ -41,12 +41,12 @@
           <div v-if="displayType === 'watch'" class="watch-layout">
             <div class="thumbnail-wrapper small-thumb">
               <img
-                :src="normalizeKazuImageSource(item.thumbnail || getPrimaryThumbnail(item.videoId))"
-                @load="onKazuThumbnailLoad"
+                :src="kazuVideoWebpSource(item)"
+                @load="kazuRelatedWebpLoad($event, item)"
                 loading="lazy"
                 decoding="async"
                 class="thumbnail"
-                @error="restoreKazuThumbnail($event) || onImageError($event, item.videoId)"
+                @error="kazuRelatedWebpError($event, item)"
               />
               <span class="duration" v-if="item.duration">
                 {{ item.duration }}
@@ -76,12 +76,12 @@
           <div v-else>
             <div class="thumbnail-wrapper">
               <img
-                :src="normalizeKazuImageSource(item.thumbnail || getPrimaryThumbnail(item.videoId))"
-                @load="onKazuThumbnailLoad"
+                :src="kazuVideoWebpSource(item)"
+                @load="kazuRelatedWebpLoad($event, item)"
                 loading="lazy"
                 decoding="async"
                 class="thumbnail"
-                @error="restoreKazuThumbnail($event) || onImageError($event, item.videoId)"
+                @error="kazuRelatedWebpError($event, item)"
               />
               <span class="duration" v-if="item.duration">
                 {{ item.duration }}
@@ -119,6 +119,7 @@
 </template>
 
 <script setup>
+import { kazuVideoWebpSource, kazuRelatedWebpLoad, kazuRelatedWebpError, kazuNativeWebpUrl } from "@/services/media/thumbnailQuality.js";
 import { normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbnail } from "@/services/media/thumbnailDisplay.js";
 import { ref, nextTick, computed, watch } from "vue";
 import { useRoute } from "vue-router";
@@ -126,7 +127,6 @@ import { playlist as fetchPlaylist } from "@/services/api/siatubeApi.js";
 import { getPlaylistById } from "@/services/storage/playlistManager.js";
 import { normalizePlaylist } from "@/services/api/siatubeAdapters.js";
 import { arrayBufferToDataUrl } from "@/utils/imageEncoding.js";
-import { resolveThumbnailSource } from "@/services/network/thumbnailSource.js";
 
 const props = defineProps({
   playlistId: String,
@@ -291,7 +291,7 @@ watch(playVideoId, (newVideoId, oldVideoId) => {
 });
 
 function getPrimaryThumbnail(id) {
-  return resolveThumbnailSource(id);
+  return kazuNativeWebpUrl(id);
 }
 
 function onImageError(event, id) {

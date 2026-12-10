@@ -1,22 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { kazuVideoJpegSources, kazuAdvanceJpeg, kazuJpegPlaceholder } from "../src/services/media/thumbnailQuality.js";
+import { kazuVideoWebpSources, kazuAdvanceWebp, kazuWebpPlaceholder } from "../src/services/media/thumbnailQuality.js";
 
 function harness(stateCode, methodCode) {
   const frames = new Map(), timers = new Map();
   let id = 0;
   const enqueue = (queue, cb) => { queue.set(++id, cb); return id; };
-  const options = new Function("requestAnimationFrame","cancelAnimationFrame","setTimeout","clearTimeout","kazuVideoJpegSources","kazuAdvanceJpeg","kazuJpegPlaceholder",
+  const options = new Function("requestAnimationFrame","cancelAnimationFrame","setTimeout","clearTimeout","kazuVideoWebpSources","kazuAdvanceWebp","kazuWebpPlaceholder",
     "return ({" + stateCode + "methods: {" + methodCode + "}});")(
-      cb => enqueue(frames, cb), key => frames.delete(key), cb => enqueue(timers, cb), key => timers.delete(key),kazuVideoJpegSources,kazuAdvanceJpeg,kazuJpegPlaceholder);
+      cb => enqueue(frames, cb), key => frames.delete(key), cb => enqueue(timers, cb), key => timers.delete(key),kazuVideoWebpSources,kazuAdvanceWebp,kazuWebpPlaceholder);
   const state = {
     ...options.data(), ...options.methods,
     sequentialThumbnails: true,
     videos: [
-      { id: "a", type: "video", thumbnails: { medium: {url: "https://images.test/a.jpg"} } },
+      { id: "a", type: "video", thumbnails: { medium: {url: "https://images.test/a.webp"} } },
       { id: "b", type: "channel", channelIcon: "https://images.test/b" },
-      { id: "c", type: "video", thumbnails: { medium: {url: "https://images.test/c.jpg"}, candidates:[{url:"https://images.test/c.jpg"},{url:"https://images.test/fallback-c.jpg"}] } },
+      { id: "c", type: "video", thumbnails: { medium: {url: "https://images.test/c.webp"}, candidates:[{url:"https://images.test/c.webp"},{url:"https://images.test/fallback-c.webp"}] } },
     ],
     normalizeKazuImageSource: value => value,
     restoreKazuThumbnail: () => false,
@@ -56,14 +56,14 @@ function verify(stateCode, methodCode, assert) {
   s.onOrderedThumbnailError({target:{}},s.videos[1],1);
   ok(!s.canLoadThumbnail(1)&&s.thumbnailFinished===2,"failed channel skipped");
   next();
-  const image={dataset:{},style:{},getAttribute(){return this.src},src:"https://images.test/c.jpg"};
+  const image={dataset:{},style:{},getAttribute(){return this.src},src:"https://images.test/c.webp"};
   s.onOrderedThumbnailError({target:image},s.videos[2],2);
-  ok(image.src==="https://images.test/fallback-c.jpg"&&s.thumbnailPending(2)&&timers.size===1,"one existing fallback");
+  ok(image.src==="https://images.test/fallback-c.webp"&&s.thumbnailPending(2)&&timers.size===1,"one existing fallback");
   expire();
   ok(s.thumbnailFinished===3&&s.canLoadThumbnail(2)&&frames.size===0,"timeout progresses but retains the image");
   s.onOrderedThumbnailLoad({target:image},2);
   ok(s.thumbnailFinished===3&&s.canLoadThumbnail(2)&&conversions===2,"late load remains displayable");
-  s.videos.push({id:"d",type:"video",thumbnail:"https://images.test/d.jpg"});
+  s.videos.push({id:"d",type:"video",thumbnail:"https://images.test/d.webp"});
   o.watch["videos.length"].call(s);
   next();
   ok(s.thumbnailPending(3)&&s.canLoadThumbnail(3),"append preserves order");

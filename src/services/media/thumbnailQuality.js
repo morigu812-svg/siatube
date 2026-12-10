@@ -1,4 +1,4 @@
-import { normalizeKazuImageSource } from "./thumbnailDisplay.js";
+import { normalizeKazuEmbeddedRaster, normalizeKazuImageSource } from "./thumbnailDisplay.js";
 
 // Inspect image headers without resizing, decoding pixels or changing the bytes.
 export function kazuThumbnailWidth(entry) {
@@ -60,62 +60,70 @@ export function kazuRankThumbnailSet(entries) {
   return {standard:ranked[0], medium:ranked[0], default:ranked.at(-1), candidates:ranked};
 }
 
-// Video thumbnails use JPEG sources only; preserve the original JPEG bytes.
-export function kazuJpeg360Url(id) {
-  return /^[A-Za-z0-9_-]{11}$/.test(id || "") ? "https://img.youtube.com/vi/" + id + "/hqdefault.jpg" : "";
+// Video thumbnails use original WebP bytes only. Never re-encode or resize.
+export function kazuNativeWebpUrl(id) {
+  return /^[A-Za-z0-9_-]{11}$/.test(id || "") ? "https://i.ytimg.com/vi_webp/" + id + "/hqdefault.webp" : "";
 }
-export function kazuIsJpeg(entry) {
-  const url = normalizeKazuImageSource(entry?.url || "") || "";
-  return /^data:image\/jpeg;base64,\/9j\//i.test(url) ||
-    /^https:\/\/[^\s]+\.jpe?g(?:[?#][^\s]*)?$/i.test(url);
+export function kazuIsWebp(entry) {
+  const url = entry?.url || "";
+  if (typeof url !== "string") return false;
+  const embedded = normalizeKazuEmbeddedRaster(url);
+  if (embedded) return embedded.startsWith("data:image/webp;base64,");
+  return /^https:\/\/[^\s?#]+\.webp(?:[?#][^\s]*)?$/i.test(url);
 }
-export function kazuVideoJpegEntries(item, prefer360 = false) {
+export function kazuVideoWebpEntries(item) {
   if (!item || item.type === "channel") return [];
   const original = item.thumbnails || {};
-  const supplied = [original.standard,original.medium,original.default,
-    ...(Array.isArray(original.candidates) ? original.candidates : []),
-    {url:item.base64imge || item.thumbnail || item.thumbnailUrl || ""}];
+  const supplied = [
+    ...(Array.isArray(original) ? original : [original.standard,original.medium,original.default,
+      ...(Array.isArray(original.candidates) ? original.candidates : [])]),
+    item.base64imge,item.thumbnail,item.thumbnailUrl
+  ];
   const seen = new Set();
   const entries = supplied.flatMap(entry => {
     const raw = typeof entry === "string" ? {url:entry} : entry;
-    if (!raw?.url) return [];
-    const url = normalizeKazuImageSource(raw.url);
-    if (!kazuIsJpeg({url}) || seen.has(url)) return [];
+    const source = raw?.url || raw?.base64 || raw?.data;
+    if (!source) return [];
+    const url = normalizeKazuImageSource(source);
+    if (!kazuIsWebp({url}) || seen.has(url)) return [];
     seen.add(url);
     return [{...raw,url}];
   });
-  const nativeUrl = kazuJpeg360Url(item.videoId || item.id);
-  const native = nativeUrl ? {url:nativeUrl,width:480,height:360,kazuJpeg360:true} : null;
-  if (prefer360) {
-    const sharp = entries.find(entry => kazuThumbnailWidth(entry) >= 360);
-    const primary = sharp || native || entries[0];
-    const unique = new Set();
-    return [primary,native,...entries].filter(entry => {
-      if (!entry?.url || unique.has(entry.url)) return false;
-      unique.add(entry.url);return true;
-    });
-  }
-  return native && !seen.has(native.url) ? [...entries,native] : entries;
+  const ids = [item.videoId,item.id,...supplied.map(entry => {
+    const url = typeof entry === "string" ? entry : entry?.url;
+    return typeof url === "string" ? url.match(/^https:\/\/(?:img\.youtube\.com|i[1-4]?\.ytimg\.com)\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\//i)?.[1] : "";
+  })];
+  const nativeUrl = ids.map(kazuNativeWebpUrl).find(Boolean);
+  if (nativeUrl && !seen.has(nativeUrl)) entries.push({url:nativeUrl,width:480,height:360});
+  return kazuRankThumbnailSet(entries).candidates;
 }
-export function kazuVideoJpegSources(item, prefer360 = false) {
-  return kazuVideoJpegEntries(item,prefer360).map(entry=>entry.url);
+export function kazuVideoWebpSources(item) {
+  return kazuVideoWebpEntries(item).map(entry=>entry.url);
 }
-export function kazuPreferJpeg360(items) {
+export function kazuVideoWebpSource(item) {
+  return kazuVideoWebpSources(item)[0] || "";
+}
+export function kazuPlaylistWebpItem(playlist) {
+  const first = playlist?.items?.[0];
+  return first ? {...first,thumbnail:playlist.thumbnail || first.thumbnail,thumbnailUrl:first.thumbnailUrl || first.thumbnail} : playlist;
+}
+export function kazuPreferWebp(items) {
   return items.map(item => {
     if (!item || item.type === "channel") return item;
-    const candidates = kazuVideoJpegEntries(item,true);
-    return {...item,thumbnails:{standard:candidates[0],medium:candidates[1] || candidates[0],
+    const candidates = kazuVideoWebpEntries(item);
+    return {...item,thumbnails:{standard:candidates[0],medium:candidates[0],
       default:candidates.at(-1),candidates}};
   });
 }
-export function kazuRelatedJpegSource(item) {
-  return kazuVideoJpegSources(item,true)[0];
+export function kazuRelatedWebpSource(item) {
+  return kazuVideoWebpSource(item);
 }
-export function kazuJpegPlaceholder(image, id) {
-  return !!image && image.getAttribute?.("src") === kazuJpeg360Url(id) &&
+export function kazuWebpPlaceholder(image, id) {
+  const url = image?.getAttribute?.("src") || "";
+  return /^https:\/\/i\.ytimg\.com\/vi_webp\/[A-Za-z0-9_-]{11}\/hqdefault\.webp$/.test(url) &&
     Number(image.naturalWidth) > 0 && Number(image.naturalWidth) < 320;
 }
-export function kazuAdvanceJpeg(image,sources) {
+export function kazuAdvanceWebp(image,sources) {
   if (!image || typeof image.getAttribute !== "function") return false;
   const current = image.getAttribute("src");
   const index = sources.indexOf(current);
@@ -129,9 +137,9 @@ export function kazuAdvanceJpeg(image,sources) {
   image.removeAttribute?.("src");
   return false;
 }
-export function kazuRelatedJpegError(event,item) {
-  return kazuAdvanceJpeg(event?.target,kazuVideoJpegSources(item,true));
+export function kazuRelatedWebpError(event,item) {
+  return kazuAdvanceWebp(event?.target,kazuVideoWebpSources(item));
 }
-export function kazuRelatedJpegLoad(event,item) {
-  if (kazuJpegPlaceholder(event?.target,item?.videoId || item?.id)) kazuRelatedJpegError(event,item);
+export function kazuRelatedWebpLoad(event,item) {
+  if (kazuWebpPlaceholder(event?.target,item?.videoId || item?.id)) kazuRelatedWebpError(event,item);
 }
