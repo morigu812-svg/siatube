@@ -203,7 +203,7 @@
 
         <!-- アンビエントライト -->
         <section class="settings-section">
-          <h3>アンビエントライト</h3>
+          <h3><button type="button" @click="handleAmbientHeadingTap" style="appearance:none;border:0;background:transparent;padding:0;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation">アンビエントライト</button></h3>
           <label>
             <input
               type="checkbox"
@@ -300,6 +300,8 @@
 </template>
 
 <script setup>
+import { useRouter } from "vue-router";
+import { createAmbientTapCounter, enterShortsFromSettings } from "@/router/shortsEntry.js";
 import { kazuGetDesign, kazuSetDesign, kazuIsYouTubeDesign } from "@/services/storage/designManager.js";
 import { kazuDiagnosticsConfigured, kazuDiagnosticsEnabled, kazuSetDiagnosticsEnabled } from "@/services/diagnostics/errorReporter.js";
 import {
@@ -347,6 +349,13 @@ import {
 
 // 設定モーダルの状態
 const settingsModal = inject("settingsModal", {});
+const settingsRouter=useRouter();
+const ambientTapCounter=createAmbientTapCounter();
+function handleAmbientHeadingTap(){
+  if(!modalIsOpen.value||!ambientTapCounter.tap())return;
+  closeSettings();
+  void enterShortsFromSettings(settingsRouter).catch(()=>{});
+}
 const settingsViewId = useId();
 const requestProxyInputId = `${settingsViewId}-request-proxy-url`;
 const requestProxyHelpId = `${settingsViewId}-request-proxy-help`;
@@ -466,6 +475,7 @@ const requestProxyUrlError = computed(() => {
 
 // モーダルを開いた時点の状態をバックアップ
 watch(modalIsOpen, (open) => {
+  ambientTapCounter.reset();
   if (open) {
     designMode.value = kazuGetDesign();
     shortsMinimumViews.value = loadShortsMinimumViews();
@@ -555,6 +565,7 @@ const saveBackup = () => {
 };
 
 const closeSettings = () => {
+  ambientTapCounter.reset();
   // 変更は watcher で保存済み
   if (settingsModal?.closeSettingsModal) {
     settingsModal.closeSettingsModal();

@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { guardShortsEntry } from "./shortsEntry.js";
 import HomeView from "@/views/HomeView.vue";
 import ShortsView from "@/views/ShortsView.vue";
 import VideoPlayer from "@/views/VideoPlayer.vue";
@@ -78,5 +79,7 @@ const router = createRouter({
   history: createWebHistory(),
   routes,
 });
+
+router.beforeEach(guardShortsEntry);
 
 export default router;
