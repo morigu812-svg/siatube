@@ -75,15 +75,38 @@ RESULTING FROM THE USE OF THIS SOFTWARE.
         }
       }
     </script>
-    <script type="module" crossorigin src="./assets/index-v2236-webp-original.js"></script>
+    <script type="module" crossorigin src="./assets/index-v2237-splash-forbidden.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-v2233-lite-glass.css">
+
+    <style id="kazu-startup-style">
+      #kazu-startup{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;background:#071426;color:#f5f9ff;line-height:1.2;font-family:Arial,"Hiragino Kaku Gothic ProN",sans-serif}
+      #kazu-startup .kazu-startup-inner{position:relative;width:min(86vw,440px);display:flex;flex-direction:column;align-items:center;gap:clamp(24px,4vh,42px)}
+      #kazu-startup .kazu-startup-brand{display:flex;align-items:center;justify-content:center;gap:clamp(9px,2vw,17px);font-size:clamp(34px,6.5vw,72px);font-weight:750;letter-spacing:-.065em;white-space:nowrap}
+      #kazu-startup .kazu-startup-play{position:relative;display:block;width:1.17em;height:.79em;background:#d9efff;border-radius:.21em;flex:none}
+      #kazu-startup .kazu-startup-play::after{content:"";position:absolute;left:53%;top:50%;transform:translate(-40%,-50%);border-left:.35em solid #153768;border-top:.21em solid transparent;border-bottom:.21em solid transparent}
+      #kazu-startup .kazu-startup-track{position:relative;overflow:hidden;width:clamp(125px,37vw,256px);height:4px;border-radius:999px;background:rgba(0,151,211,.16)}
+      #kazu-startup .kazu-startup-bar{position:absolute;inset:0;background:#0094d4;border-radius:999px;transform-origin:left center;animation:kazu-tv-progress 1.35s cubic-bezier(.45,0,.55,1) infinite alternate;will-change:transform}
+      @keyframes kazu-tv-progress{0%{transform:translateX(0%) scaleX(.17)}45%{transform:translateX(18%) scaleX(.64)}100%{transform:translateX(83%) scaleX(.17)}}
+      #kazu-startup .kazu-startup-help{position:absolute;top:100%;margin:22px 0 0;opacity:0;visibility:hidden;text-align:center;font-size:12px;line-height:1.6;color:#bed2e9;animation:kazu-startup-notice 0s 12s forwards}
+      @keyframes kazu-startup-notice{to{opacity:1;visibility:visible}}
+      @media(prefers-reduced-motion:reduce){#kazu-startup .kazu-startup-bar{animation:none;transform:translateX(34%) scaleX(.32);will-change:auto}}
+    </style>
   </head>
 
   <body>
 
-    <div id="app"></div>
+    <div id="app">
+      <div id="kazu-startup" role="status" aria-label="KazuTubeを起動しています">
+        <div class="kazu-startup-inner">
+          <div class="kazu-startup-brand" aria-hidden="true"><span class="kazu-startup-play"></span><span>KazuTube</span></div>
+          <div class="kazu-startup-track" role="progressbar" aria-label="起動中"><span class="kazu-startup-bar"></span></div>
+          <p class="kazu-startup-help">起動に時間がかかっています。改善しない場合はページを再読み込みしてください。</p>
+        </div>
+      </div>
+    </div>
 
     <noscript>
+      <style>#kazu-startup{display:none!important}</style>
       <h2>JavaScriptが無効です</h2>
       <p>KazuTubeを利用するにはJavaScriptを有効にしてください。</p>
     </noscript>

@@ -292,6 +292,45 @@ function validatePayload(payload, response, url) {
   return safePayload;
 }
 
+// Preserve the upstream result when a GAS transport returns HTTP 200 around it.
+export function normalizeKazuProxyResponse(result, proxyUsed) {
+  if (!proxyUsed || Number(result.status) !== 200) return result;
+  let normalized = { ...result };
+  const envelope = normalized.payload;
+  const envelopeStatus = Number(envelope?.status);
+  if (envelope && typeof envelope === "object" &&
+      typeof envelope.ok === "boolean" &&
+      Number.isInteger(envelopeStatus) && envelopeStatus >= 100 && envelopeStatus <= 599 &&
+      (Object.hasOwn(envelope, "data") || !envelope.ok)) {
+    normalized.status = envelopeStatus;
+    normalized.ok = envelope.ok && envelopeStatus >= 200 && envelopeStatus < 300;
+    normalized.payload = envelope.data ?? {
+      error: typeof envelope.error === "string" ? envelope.error : "Proxy request failed",
+      ...(typeof envelope.code === "string" ? {code:envelope.code} : {}),
+    };
+    normalized.retryAfter = normalized.retryAfter || envelope.retryAfter;
+  }
+  const payload = normalized.payload;
+  if (normalized.status === 200) {
+    if (payload?.code === "CHALLENGE_REQUIRED") normalized.status = 403;
+    else if (payload?.code === "RATE_LIMITED") normalized.status = 429;
+    else {
+      const message = typeof payload === "string" ? payload :
+        typeof payload?.error === "string" ? payload.error :
+        typeof payload?.message === "string" ? payload.message : "";
+      const match = /^(?:Request failed with status(?: code)?|HTTP)\s*:?\s*(401|403|429)\b/i.exec(message.trim());
+      if (match) {
+        normalized.status = Number(match[1]);
+        if (typeof payload === "string") normalized.payload = {error:payload};
+      } else if (payload?.ok === false && [401,403,429].includes(Number(payload.status))) {
+        normalized.status = Number(payload.status);
+      }
+    }
+  }
+  normalized.ok = normalized.ok && normalized.status >= 200 && normalized.status < 300;
+  return normalized;
+}
+
 async function performGet(url, options, proxyUrl, proxyTransport) {
   let result;
   if (proxyUrl && proxyTransport === "jsonp") {
@@ -330,13 +369,7 @@ async function performGet(url, options, proxyUrl, proxyTransport) {
     };
   }
 
-  // GAS can return upstream error bodies with HTTP 200 for both fetch and
-  // JSONP. Restore known guard statuses before authentication and validation.
-  if (proxyUrl && result.status === 200) {
-    if (result.payload?.code === "CHALLENGE_REQUIRED") result.status = 403;
-    if (result.payload?.code === "RATE_LIMITED") result.status = 429;
-    result.ok = result.ok && result.status >= 200 && result.status < 300;
-  }
+  result = normalizeKazuProxyResponse(result, Boolean(proxyUrl));
   if (kazuIsRateLimited(result)) { result.status=429;result.ok=false; }
   return result;
 }
@@ -358,6 +391,19 @@ function finalizeRequestError(error, proxyUrl, proxyTransport) {
     finalError.code="RATE_LIMITED";
     finalError.connectionFailure=false;
     finalError.message=kazuRateMessage(Math.ceil(kazuApiTraffic.remaining()/1000));
+    return finalError;
+  }
+  // A generic access denial is not a challenge. Do not retry or switch routes.
+  if (finalError.status === 401 || finalError.status === 403) {
+    finalError.retryable = false;
+    finalError.connectionFailure = false;
+    if (finalError.code === "CHALLENGE_REQUIRED") {
+      finalError.message = "接続の認証が完了しませんでした（HTTP 403）。認証状態を確認してから再試行してください。";
+    } else {
+      finalError.message = proxyUsed
+        ? "接続先またはプロキシがアクセスを拒否しました（HTTP " + finalError.status + "）。利用権限・接続設定を確認してください。"
+        : "配信元がアクセスを拒否しました（HTTP " + finalError.status + "）。利用権限を確認してください。";
+    }
     return finalError;
   }
   finalError.connectionFailure = isRequestProxyLoadFailure(finalError);

@@ -141,11 +141,11 @@ export default {
         console.warn("fetchSearchResults error:", e);
         if (sequence === this.searchSequence) {
           if (append) {
-            this.loadMoreError = (e?.connectionFailure || e?.status===429)
+            this.loadMoreError = (e?.connectionFailure || [401,403,429].includes(e?.status))
               ? e.message
               : "検索結果の追加取得に失敗しました";
           } else {
-            this.error = (e?.connectionFailure || e?.status===429)
+            this.error = (e?.connectionFailure || [401,403,429].includes(e?.status))
               ? e.message
               : "検索APIの取得に失敗しました";
           }
