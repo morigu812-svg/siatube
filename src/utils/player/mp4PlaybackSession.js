@@ -36,10 +36,15 @@ export function createMp4PlaybackSession({
     cancel();
     const ctx = {controller:makeController(), started:now(), urls:[], mediaStart:0, lastProgress:0, hasPlayed:false};
     active = ctx;
-    set({phase:"request", key:++sequence, src:"", audioSrc:"", error:"", elapsed:0, percent:null, index:0, count:0, hasPlayed:false});
+    set({phase:"request", requestPhase:"queued", key:++sequence, src:"", audioSrc:"", error:"", elapsed:0, percent:null, index:0, count:0, hasPlayed:false});
     try {
       if (!/^[A-Za-z0-9_-]{11}$/.test(id || "")) throw new Error("動画IDが不正です。");
-      const data = await fetchStream(id, {signal:ctx.controller.signal, timeout:apiDeadline, retries:1, cache:"no-store"});
+      const data = await fetchStream(id, {
+        signal:ctx.controller.signal, timeout:apiDeadline, retries:1, cache:"no-store",
+        onRequestState: phase => {
+          if (active === ctx && state.phase === "request") set({requestPhase:phase});
+        },
+      });
       if (active !== ctx) return;
       const seen = new Set();
       ctx.urls = selectCandidates(data, quality).filter(item => {

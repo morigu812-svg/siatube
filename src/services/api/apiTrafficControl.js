@@ -36,11 +36,12 @@ export function createKazuApiTraffic({
     const seconds = Math.max(1,Math.ceil(remaining()/1000));
     return Object.assign(new Error(kazuRateMessage(seconds)),{code:"RATE_LIMITED",status:429,retryable:false,payload:{retryAfter:seconds}});
   }
-  async function wait(signal) {
+  async function wait(signal, onState) {
     if (signal?.aborted) throw makeAbort(signal);
     const start = now();
     while (remaining() > 0) {
       const ms = remaining();
+      onState?.("cooldown");
       if (ms > maxWait-(now()-start)) throw waitError();
       await sleep(ms,signal);
       if (signal?.aborted) throw makeAbort(signal);
@@ -48,7 +49,8 @@ export function createKazuApiTraffic({
   }
   function drain() {
     while (active < maxConcurrent && waiting.length) {
-      const job = waiting.shift();
+      const priorityIndex = waiting.findIndex(job => job.priority);
+      const [job] = waiting.splice(priorityIndex < 0 ? 0 : priorityIndex, 1);
       job.signal?.removeEventListener("abort",job.abort);
       if (job.signal?.aborted) { job.reject(makeAbort(job.signal)); continue; }
       active++;
@@ -56,10 +58,10 @@ export function createKazuApiTraffic({
       job.resolve(() => { if (!released) { released=true;active--;drain(); } });
     }
   }
-  function acquire(signal) {
+  function acquire(signal, priority = false) {
     if (signal?.aborted) return Promise.reject(makeAbort(signal));
     return new Promise((resolve,reject)=>{
-      const job={signal,resolve,reject,abort:null};
+      const job={signal,resolve,reject,abort:null,priority};
       job.abort=()=>{
         const index=waiting.indexOf(job);
         if(index>=0)waiting.splice(index,1);
@@ -71,10 +73,11 @@ export function createKazuApiTraffic({
       drain();
     });
   }
-  async function run(send,signal) {
-    const release=await acquire(signal);
+  async function run(send,signal,{priority=false,onState}={}) {
+    onState?.("queued");
+    const release=await acquire(signal,priority);
     try {
-      await wait(signal);
+      await wait(signal,onState);
       if (signal?.aborted) throw makeAbort(signal);
       let value;
       try { value=await send(); }

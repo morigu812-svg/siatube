@@ -115,7 +115,7 @@ RESULTING FROM THE USE OF THIS SOFTWARE.
       <p>KazuTubeを利用するにはJavaScriptを有効にしてください。</p>
     </noscript>
 
-    <script type="module" crossorigin src="./assets/index-v2242-startup.js"></script>
+    <script type="module" crossorigin src="./assets/index-v2243-stream-priority.js"></script>
     <script data-goatcounter="https://siatube.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
   </body>
 </html>

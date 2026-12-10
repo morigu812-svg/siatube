@@ -460,7 +460,8 @@ export async function getJson(path, options = {}) {
   const safeUrl=redactGuardUrl(url);
   const proxyUrl=loadRequestProxy().url;
   const proxyTransport=requestProxyTransport(Boolean(proxyUrl)&&loadRequestProxyJsonp());
-  const context={timeout,retries,url,safeUrl,proxyUrl,proxyTransport};
+  const priority=/^\/api\/stream\/[A-Za-z0-9_-]{11}$/.test(path);
+  const context={timeout,retries,url,safeUrl,proxyUrl,proxyTransport,priority};
   const request=signal=>kazuGetJsonNetwork({...options,signal},context);
   const ttl=kazuMetadataCacheTtl(path,options);
   if(!ttl)return request(options.signal);
@@ -475,7 +476,8 @@ async function kazuGetJsonNetwork(options, context) {
     headers = {},
     cache,
   } = options;
-  const {timeout,retries,url,safeUrl,proxyUrl,proxyTransport}=context;
+  const {timeout,retries,url,safeUrl,proxyUrl,proxyTransport,priority}=context;
+  const onState=phase=>{try{options.onRequestState?.(phase);}catch{}};
   const maxRateRetries=options.retries===0 ? 0 : 2;
   let rateRetries=0;
 
@@ -485,7 +487,7 @@ async function kazuGetJsonNetwork(options, context) {
 
   let lastError = null;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
-    try { await kazuApiTraffic.wait(signal); }
+    try { await kazuApiTraffic.wait(signal,onState); }
     catch(error) {
       const problem=signal?.aborted ? abortError(signal,safeUrl) : new SiaTubeApiError(error.message,{code:error.code,status:error.status,payload:error.payload,retryable:false});
       throw finalizeRequestError(problem,proxyUrl,proxyTransport);
@@ -504,7 +506,9 @@ async function kazuGetJsonNetwork(options, context) {
     }
 
     try {
-      const send = (targetUrl, overrides = {}) => kazuApiTraffic.run(() => performGet(targetUrl, {
+      const send = (targetUrl, overrides = {}) => kazuApiTraffic.run(() => {
+        onState(targetUrl.includes("/api/__guard/") ? "auth" : "fetching");
+        return performGet(targetUrl, {
         method: "GET",
         headers: {
           Accept: "application/json",
@@ -514,7 +518,8 @@ async function kazuGetJsonNetwork(options, context) {
         redirect: "follow",
         ...(overrides.cache || cache ? { cache: overrides.cache || cache } : {}),
         signal: overrides.signal || controller.signal,
-      }, proxyUrl, proxyTransport),overrides.signal || controller.signal);
+      }, proxyUrl, proxyTransport);
+      },overrides.signal || controller.signal,{priority,onState});
       const response = await guardedGet(url, {
         send,
         signal: controller.signal,
@@ -570,6 +575,7 @@ async function kazuGetJsonNetwork(options, context) {
       throw finalizeRequestError(lastError, proxyUrl, proxyTransport);
     }
     const retryDelay = RETRY_DELAY_MS * (attempt + 1);
+    onState("retrying");
     try {
       await delay(retryDelay, signal);
     } catch (cause) {

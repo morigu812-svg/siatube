@@ -30,3 +30,16 @@ test("identical requests share an in-flight request and cache, independent subsc
   assert.equal(kazuMetadataCacheTtl("/api/search",{query:{token:"next"}}),0);
   assert.equal(kazuMetadataCacheTtl("/api/stream/abcdefghijk"),0);
 });
+
+test("playback requests have priority without increasing concurrent requests",async()=>{
+ const gate=createKazuApiTraffic({sleep:async()=>{},makeAbort:abort,maxConcurrent:2});
+ let releaseA,releaseB;const order=[];
+ const a=gate.run(()=>new Promise(r=>releaseA=r));
+ const b=gate.run(()=>new Promise(r=>releaseB=r));
+ for(let i=0;i<10;i++)await Promise.resolve();
+ const c=gate.run(async()=>{order.push("metadata");return {ok:true}});
+ const d=gate.run(async()=>{order.push("playback");return {ok:true}},undefined,{priority:true});
+ assert.deepEqual(order,[]);
+ releaseA({ok:true});await a;await d;await c;releaseB({ok:true});await b;
+ assert.deepEqual(order,["playback","metadata"]);
+});

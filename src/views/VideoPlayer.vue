@@ -1208,7 +1208,17 @@ export default {
       handler(newId) {
         this.localStreamType = loadDefaultPlayback();
         this.showFullDescription = false;
-        this.fetchVideoData(newId);
+        if (this.resolvedStreamType === "mp4") {
+          this.video = null;
+          this.error = null;
+          this.videoRequestSequence += 1;
+          const sequence = this.videoRequestSequence;
+          this.$nextTick(() => {
+            if (this.videoId === newId && sequence === this.videoRequestSequence) this.fetchVideoData(newId);
+          });
+        } else {
+          this.fetchVideoData(newId);
+        }
       },
     },
     title(newTitle) {

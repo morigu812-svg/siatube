@@ -2,7 +2,7 @@
   <div style="position:relative;aspect-ratio:16/9;background:#000;color:#fff;display:grid;place-items:center;overflow:hidden">
     <PlayerLoading v-if="state.phase === 'request'">
       <span style="position:relative;z-index:2;color:#fff;font-size:15px;font-weight:600;text-align:center">MP4（{{ quality === "auto" ? "自動" : quality }}）配信URLを取得中… {{ state.elapsed }}秒</span>
-      <small style="color:#fff;text-align:center">サーバーの応答待ち・v2.2.42</small>
+      <small style="color:#fff;text-align:center">{{ kazuMp4RequestLabel(state.requestPhase) }}・v2.2.43</small>
       <button type="button" style="pointer-events:auto;border:1px solid #ffffff70;background:#fff;color:#111;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer" @click="retry">取得し直す</button>
     </PlayerLoading>
     <div v-else-if="state.phase === 'error'" role="alert" style="padding:16px;text-align:center">
@@ -44,6 +44,9 @@ import { createMp4PairBinding } from "@/utils/player/mp4PairBinding.js";
 import { loadMp4Quality } from "@/services/storage/mp4Quality.js";
 import { loadAutoplay } from "@/services/storage/settingsManager.js";
 import { pushToAutoplayHistory, getAutoplayCandidateId } from "@/utils/player/autoplayManager.js";
+function kazuMp4RequestLabel(phase) {
+  return ({queued:"再生用の通信枠を待っています",cooldown:"配信元の通信制限による待機中",auth:"接続認証を確認中",fetching:"配信サーバーの応答待ち",retrying:"通信を再試行する準備中"})[phase] || "配信サーバーに接続中";
+}
 const props = defineProps({ videoId: { type: String, required: true } });
 const emit = defineEmits(["ended", "play-autoplay-candidate", "autoplay-no-suitable-video"]);
 const state = ref({phase:"request", key:0, src:"", audioSrc:"", error:"", elapsed:0, percent:null, index:0, count:0, hasPlayed:false});
