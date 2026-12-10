@@ -103,7 +103,7 @@ body {
 .shorts-slide {height:100%;box-sizing:border-box;scroll-snap-align:start;scroll-snap-stop:always;display:flex;justify-content:center;align-items:center;padding:6px 12px 12px}
 .shorts-card {width:min(100%,560px);height:100%;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 54px;grid-template-rows:minmax(0,1fr) auto;gap:6px 10px;justify-items:center}
 .shorts-stage {position:relative;width:auto;max-width:100%;height:100%;max-height:calc((100vw - 100px)*16/9);aspect-ratio:9/16;overflow:hidden;align-self:center;background:#000;border-radius:16px}
-.shorts-stage iframe,.shorts-stage img,.shorts-placeholder {position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain}
+.shorts-stage > .shorts-preview,.shorts-stage > .shorts-placeholder {position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain}
 .shorts-placeholder {background:#101010}
 .shorts-controls {display:flex;flex-direction:column;justify-content:center;gap:12px;width:100%;align-items:center}
 .shorts-controls button,.shorts-controls a,.shorts-empty button,.shorts-tail button {background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);cursor:pointer;display:grid;place-items:center;border-radius:999px;text-decoration:none;min-width:44px;min-height:44px;font:inherit;padding:4px 9px}
@@ -118,3 +118,13 @@ body {
 
 .shorts-page [hidden]{display:none!important}
 .shorts-controls{touch-action:pan-y}
+
+/* Shorts shares the normal player while reserving a portrait surface. */
+.shorts-stage > .video-wrapper,
+.shorts-stage .video-wrapper > .player-surface {width:100%;height:100%;min-height:0;max-height:100%;border-radius:0;}
+.shorts-stage .player-surface > div:not(.error-box) {width:100%;height:100%;aspect-ratio:auto!important;max-height:100%;min-height:0;}
+.shorts-stage .player-surface video {object-fit:contain!important;}
+.shorts-stage .player-surface .error-box {box-sizing:border-box;width:100%;max-height:100%;overflow:auto;}
+.shorts-stage .player-loading {max-height:100%;}
+.shorts-stage .player-loading-content {max-width:100%;padding:8px;box-sizing:border-box;}
+.shorts-stage .ambient-light {display:none;}

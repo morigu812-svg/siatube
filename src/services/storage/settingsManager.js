@@ -78,6 +78,7 @@ export function saveDefaultPlayback(mode) {
   } catch (e) {
     console.error('saveDefaultPlayback error', e);
   }
+  try { window.dispatchEvent(new CustomEvent('kazu-playback-mode-changed')); } catch {}
 }
 
 /**
