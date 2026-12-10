@@ -8,10 +8,10 @@
       :thumbnail="currentStreamType === '2' ? videoThumbnail : ''"
     />
     <div :class="{ 'player-surface': currentStreamType === '1' || currentStreamType === '2' || currentStreamType === 'mp4' }">
-      <StreamType1 v-if="currentStreamType === '1'" :videoId="videoId" :videoTitle="videoTitle" @ambient-source="onEducationAmbientSource" @ended="onEnded" @play-autoplay-candidate="onPlayAutoplayCandidate" @autoplay-no-suitable-video="onAutoplayNoSuitableVideo" />
-      <StreamType2 v-else-if="currentStreamType === '2'" :videoId="videoId" :videoTitle="videoTitle" :videoArtist="videoArtist" :videoThumbnail="videoThumbnail" @video-element="onVideoElement" @ended="onEnded" @play-autoplay-candidate="onPlayAutoplayCandidate" @autoplay-no-suitable-video="onAutoplayNoSuitableVideo" />
+      <StreamType1 v-if="currentStreamType === '1'" :videoId="videoId" :videoTitle="videoTitle" :shortsMode="shortsMode" :shortsPrefetch="shortsPrefetch" @ambient-source="onEducationAmbientSource" @ended="onEnded" @play-autoplay-candidate="onPlayAutoplayCandidate" @autoplay-no-suitable-video="onAutoplayNoSuitableVideo" />
+      <StreamType2 v-else-if="currentStreamType === '2'" :videoId="videoId" :videoTitle="videoTitle" :videoArtist="videoArtist" :videoThumbnail="videoThumbnail" :shortsPrefetch="shortsPrefetch" @video-element="onVideoElement" @ended="onEnded" @play-autoplay-candidate="onPlayAutoplayCandidate" @autoplay-no-suitable-video="onAutoplayNoSuitableVideo" />
       <StreamType3 v-else-if="currentStreamType === '3'" :videoId="videoId" @ended="onEnded" />
-      <StreamMp4 v-else-if="currentStreamType === 'mp4'" :videoId="videoId" @ended="onEnded" @play-autoplay-candidate="onPlayAutoplayCandidate" @autoplay-no-suitable-video="onAutoplayNoSuitableVideo" />
+      <StreamMp4 v-else-if="currentStreamType === 'mp4'" :videoId="videoId" :shortsPrefetch="shortsPrefetch" @ended="onEnded" @play-autoplay-candidate="onPlayAutoplayCandidate" @autoplay-no-suitable-video="onAutoplayNoSuitableVideo" />
     </div>
   </div>
 </template>
@@ -30,7 +30,9 @@ const props = defineProps({
   videoTitle: { type: String, default: "" },
   videoArtist: { type: String, default: "" },
   videoThumbnail: { type: String, default: "" },
-  streamType: { type: String, default: "" }
+  streamType: { type: String, default: "" },
+  shortsMode: { type: Boolean, default: false },
+  shortsPrefetch: { type: Function, default: null }
 });
 
 const emit = defineEmits(["ended", "play-autoplay-candidate", "autoplay-no-suitable-video"]);

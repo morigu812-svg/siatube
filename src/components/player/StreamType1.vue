@@ -95,6 +95,8 @@ import {
 const props = defineProps({
   videoId: { type: String, required: true },
   videoTitle: { type: String, default: "" },
+  shortsMode: { type: Boolean, default: false },
+  shortsPrefetch: { type: Function, default: null },
 });
 const emit = defineEmits([
   "ended",
@@ -382,11 +384,9 @@ function initializePlayer(sequence) {
   });
 }
 
-async function fetchEducationStream(id, sequence) {
-  const data = await youtubeEducationStream(id, {
-    retries: 1,
-    timeout: 60000,
-  });
+async function fetchEducationStream(id, sequence, forceRefresh = false) {
+  const options = { retries: 1, timeout: 60000, forceRefresh };
+  const data = await (props.shortsPrefetch ? props.shortsPrefetch("1",id,options,youtubeEducationStream) : youtubeEducationStream(id,options));
   if (sequence !== requestSequence) return;
   const url = typeof data === "string" ? data : data?.url;
   if (typeof url !== "string" || !url.trim()) {
@@ -394,6 +394,7 @@ async function fetchEducationStream(id, sequence) {
   }
   streamUrl.value = configureYoutubeEducationEmbedUrl(url, {
     autoplay: autoplayEnabled.value,
+    controls: !props.shortsMode,
   });
   iframeRenderKey.value += 1;
 }
@@ -408,7 +409,7 @@ async function fetchStream(id, forceRefresh = false) {
   iframeLoaded.value = false;
 
   try {
-    await fetchEducationStream(id, sequence);
+    await fetchEducationStream(id, sequence, forceRefresh);
     if (sequence !== requestSequence) return;
 
     let playerData = null;

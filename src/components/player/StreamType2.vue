@@ -277,6 +277,7 @@ const props = defineProps({
   videoTitle: { type: String, default: "" },
   videoArtist: { type: String, default: "" },
   videoThumbnail: { type: String, default: "" },
+  shortsPrefetch: { type: Function, default: null },
 });
 const { updateMetadata } = useMediaSessionMetadata(() => ({
   videoId: props.videoId,
@@ -1435,7 +1436,7 @@ function handleStreamRequestError(err) {
 }
 
 const streamRequest = createType2StreamRequest({
-  fetchStream,
+  fetchStream: (id,options) => props.shortsPrefetch ? props.shortsPrefetch("2",id,options,fetchStream) : fetchStream(id,options),
   onState: (state) => { requestState.value = state; },
   onStart: resetStreamPlayback,
   onResponse: applyStreamResponse,

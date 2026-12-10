@@ -1,16 +1,17 @@
 import { rankShorts, advanceShortCursor } from "./shortsFeed.js";
+import { createShortsPreloader } from "./shortsPreload.js";
 export function resolveShortsPlaybackMode(loadDefaultPlayback) {
   const mode=String(loadDefaultPlayback() || "1");
   return ["1","2","mp4"].includes(mode) ? mode : "1";
 }
-export function createKazuShortsView(h, search, StreamPlayer, loadDefaultPlayback) {
+export function createKazuShortsView(h, search, StreamPlayer, loadDefaultPlayback, preloadFetchers = {}) {
   const queries=["人気 ショート #shorts","急上昇 ショート #shorts","話題 ショート #shorts"];
   const labels={"1":"通常","2":"タイプ2","mp4":"MP4モード"};
   return {
     name:"ShortsView",
     data(){return {
       items:[], seen:new Set(), tokens:new Set(), cursor:{queryIndex:0,token:""},
-      active:0, loading:false, error:"", disposed:false, controller:null, scrollTimer:null,
+      active:0, loading:false, error:"", disposed:false, controller:null, scrollFrame:null, preloadTimer:null, preloader:createShortsPreloader(preloadFetchers),
       playbackMode:resolveShortsPlaybackMode(loadDefaultPlayback), visible:true, retryKey:0
     }},
     computed:{exhausted(){return this.cursor.queryIndex>=queries.length}},
@@ -24,15 +25,16 @@ export function createKazuShortsView(h, search, StreamPlayer, loadDefaultPlaybac
       void this.loadMore();
     },
     beforeUnmount(){
-      this.disposed=true;this.controller?.abort();clearTimeout(this.scrollTimer);
+      this.disposed=true;this.controller?.abort();if(this.scrollFrame!==null)cancelAnimationFrame(this.scrollFrame);clearTimeout(this.preloadTimer);this.preloader.clear();
       document.removeEventListener("visibilitychange",this.onVisibility);
       window.removeEventListener("kazu-playback-mode-changed",this.syncMode);
       window.removeEventListener("storage",this.onStorage);
     },
     methods:{
-      syncMode(){this.playbackMode=resolveShortsPlaybackMode(loadDefaultPlayback)},
+      syncMode(){const mode=resolveShortsPlaybackMode(loadDefaultPlayback);if(mode!==this.playbackMode){this.preloader.clear();this.playbackMode=mode;this.queuePreload()}},
+      queuePreload(){clearTimeout(this.preloadTimer);const next=this.items[this.active+1]?.id;if(this.disposed||!this.visible||!next){this.preloader.clear();return}const mode=this.playbackMode;this.preloadTimer=setTimeout(()=>{if(!this.disposed&&this.visible&&this.items[this.active+1]?.id===next&&this.playbackMode===mode)this.preloader.prime(mode,next)},350)},
       onStorage(event){if(event.key==="defaultPlaybackMode"||event.key===null)this.syncMode()},
-      onVisibility(){this.visible=!document.hidden;if(this.visible)this.syncMode()},
+      onVisibility(){this.visible=!document.hidden;if(this.visible)this.syncMode();this.queuePreload()},
       async loadMore(){
         if(this.disposed||this.loading||this.exhausted)return false;
         const req=new AbortController();this.controller=req;this.loading=true;this.error="";
@@ -50,7 +52,7 @@ export function createKazuShortsView(h, search, StreamPlayer, loadDefaultPlaybac
         }catch(e){
           if(!this.disposed&&!req.signal.aborted)this.error=e?.status===429?"アクセスが集中しています。時間をおいて再試行してください。":"ショートの取得に失敗しました。再試行してください。";
           return false;
-        }finally{if(this.controller===req){this.controller=null;this.loading=false}}
+        }finally{if(this.controller===req){this.controller=null;this.loading=false;if(!this.disposed)this.queuePreload()}}
       },
       go(index){
         const feed=this.$refs.feed;
@@ -68,10 +70,10 @@ export function createKazuShortsView(h, search, StreamPlayer, loadDefaultPlaybac
         const feed=this.$refs.feed;if(!feed||!this.items.length||this.disposed)return;
         const next=Math.max(0,Math.min(this.items.length-1,Math.round(feed.scrollTop/Math.max(1,feed.clientHeight))));
         if(next===this.active)return;
-        this.active=next;this.syncMode();
+        this.active=next;this.syncMode();this.queuePreload();
         if(next>=this.items.length-2&&!this.error)void this.loadMore();
       },
-      onScroll(){clearTimeout(this.scrollTimer);this.scrollTimer=setTimeout(()=>this.settle(),100)},
+      onScroll(){if(this.scrollFrame!==null)return;this.scrollFrame=requestAnimationFrame(()=>{this.scrollFrame=null;this.settle()})},
       onKey(event){
         if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.target?.matches?.("button,a,input,textarea,video"))return;
         if(event.key==="ArrowDown"||event.key==="PageDown"){event.preventDefault();void this.goNext(this.active)}
@@ -93,19 +95,17 @@ export function createKazuShortsView(h, search, StreamPlayer, loadDefaultPlaybac
         const player=isActive&&this.visible?h(StreamPlayer,{
           key:item.id+":"+this.playbackMode+":"+this.retryKey,
           videoId:item.id,videoTitle:item.title,videoArtist:item.channel,
-          streamType:this.playbackMode
+          streamType:this.playbackMode,shortsMode:true,shortsPrefetch:this.preloader.take
         }):index===this.active+1&&this.visible?h("img",{class:"shorts-preview",src:"https://i.ytimg.com/vi/"+item.id+"/mqdefault.jpg",alt:"",decoding:"async"}):h("div",{class:"shorts-placeholder","aria-hidden":"true"});
-        const views=item.views?new Intl.NumberFormat("ja-JP").format(Math.round(item.views))+" 回視聴":"";
         return h("article",{class:"shorts-slide",key:item.id,"aria-label":item.title},[
           h("div",{class:"shorts-card"},[
             h("div",{class:"shorts-stage"},[player]),
             h("div",{class:"shorts-controls"},[
               button("↑","前のショート",()=>this.go(index-1),index===0),
               button("↓","次のショート",()=>void this.goNext(index),index===this.items.length-1&&(this.loading||this.exhausted)),
-              isActive?button("↻","動画を再取得",()=>{this.syncMode();this.retryKey++}):null,
+              isActive?button("↻","動画を再取得",()=>{this.syncMode();this.preloader.clear();this.retryKey++;this.queuePreload()}):null,
               h("a",{href:"https://www.youtube.com/shorts/"+item.id,target:"_blank",rel:"noopener noreferrer","aria-label":"YouTubeで開く"},"↗")
-            ]),
-            h("div",{class:"shorts-meta"},[h("strong",null,item.title),h("span",null,[item.channel,views].filter(Boolean).join(" · ")),h("small",null,"動画の横を上下にスワイプ")])
+            ])
           ])
         ]);
       });
@@ -113,7 +113,7 @@ export function createKazuShortsView(h, search, StreamPlayer, loadDefaultPlaybac
         const text=this.loading?"次のショートを取得中…":this.error||(this.exhausted?"すべての候補を表示しました":"");
         slides.push(h("footer",{class:"shorts-tail",key:"tail","aria-live":"polite"},[h("span",null,text),!this.loading&&!this.exhausted?button(this.error?"再試行":"次のショートを取得","ショートを取得",()=>void this.loadMore()):null]));
       }
-      return h("section",{class:"shorts-page","aria-label":"ショート"},[heading,h("div",{class:"shorts-feed",ref:"feed",tabindex:0,"aria-label":"動画の横をスワイプ、または上下キーで切り替え",onScrollPassive:this.onScroll,onKeydown:this.onKey},slides)]);
+      return h("section",{class:"shorts-page","aria-label":"ショート"},[h("div",{class:"shorts-feed",ref:"feed",tabindex:0,"aria-label":"動画の横をスワイプ、または上下キーで切り替え",onScrollPassive:this.onScroll,onKeydown:this.onKey},slides)]);
     }
   };
 }

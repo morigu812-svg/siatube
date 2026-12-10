@@ -64,7 +64,7 @@ export async function loadYoutubeEducationPlayerData({
 
 function createYoutubeEducationParameters(
   parameterText,
-  { autoplay = false } = {},
+  { autoplay = false, controls = true } = {},
 ) {
   const normalizedParameterText = String(parameterText || "")
     .trim()
@@ -75,7 +75,7 @@ function createYoutubeEducationParameters(
   const params = new URLSearchParams(normalizedParameterText);
 
   params.set("enablejsapi", "1");
-  params.set("controls", "1");
+  params.set("controls", controls ? "1" : "0");
   params.set("playsinline", "1");
   params.set("autoplay", autoplay ? "1" : "0");
   if (!params.has("widgetid")) params.set("widgetid", "1");

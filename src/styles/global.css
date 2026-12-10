@@ -128,3 +128,15 @@ body {
 .shorts-stage .player-loading {max-height:100%;}
 .shorts-stage .player-loading-content {max-width:100%;padding:8px;box-sizing:border-box;}
 .shorts-stage .ambient-light {display:none;}
+
+
+/* Full-height portrait player; controls float rather than taking layout space. */
+.shorts-page {min-height:0;}
+.shorts-slide {padding:0!important;align-items:stretch;}
+.shorts-card {position:relative;width:100%;height:100%;display:flex;justify-content:center;align-items:center;gap:0;}
+.shorts-stage {flex:none;width:min(100%,calc(var(--shorts-height) * .5625));height:100%;max-height:none;max-width:100%;border-radius:0!important;aspect-ratio:auto;}
+.shorts-controls {position:absolute;z-index:8;right:max(4px,calc((100% - var(--shorts-height) * .5625)/2 - 50px));top:50%;transform:translateY(-50%);width:44px;gap:6px;}
+.shorts-controls button,.shorts-controls a {width:38px;min-width:38px;min-height:38px;padding:0;color:#fff;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);box-sizing:border-box;}
+.shorts-stage .player-host,.shorts-stage .player-host iframe {width:100%;height:100%;}
+.shorts-stage .player-loading {width:100%;height:100%;aspect-ratio:auto;}
+@media (max-width:789px){.shorts-controls{right:4px;top:auto;bottom:12px;transform:none}}

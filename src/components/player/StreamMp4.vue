@@ -47,7 +47,7 @@ import { pushToAutoplayHistory, getAutoplayCandidateId } from "@/utils/player/au
 function kazuMp4RequestLabel(phase) {
   return ({queued:"再生用の通信枠を待っています",cooldown:"配信元の通信制限による待機中",auth:"接続認証を確認中",fetching:"配信サーバーの応答待ち",retrying:"通信を再試行する準備中"})[phase] || "配信サーバーに接続中";
 }
-const props = defineProps({ videoId: { type: String, required: true } });
+const props = defineProps({ videoId: { type: String, required: true }, shortsPrefetch: { type: Function, default: null } });
 const emit = defineEmits(["ended", "play-autoplay-candidate", "autoplay-no-suitable-video"]);
 const state = ref({phase:"request", key:0, src:"", audioSrc:"", error:"", elapsed:0, percent:null, index:0, count:0, hasPlayed:false});
 const player = ref(null);
@@ -57,7 +57,7 @@ function disposePair() { const previous = pair; pair = null; previous?.dispose()
 const refresh = ref(0);
 const quality = ref(loadMp4Quality());
 const session = createMp4PlaybackSession({
-  fetchStream: (id, options) => getJson("/api/stream/" + encodeURIComponent(id), options),
+  fetchStream: (id, options) => {const fetcher=(videoId,opts)=>getJson("/api/stream/"+encodeURIComponent(videoId),opts);return props.shortsPrefetch?props.shortsPrefetch("mp4",id,options,fetcher):fetcher(id,options)},
   selectCandidates: selectMp4PlaybackCandidates,
   onFailure: error => kazuReportError(error, {operation:"media", page:"watch"}),
   onChange: next => {
