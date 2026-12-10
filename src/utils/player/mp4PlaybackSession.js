@@ -3,7 +3,7 @@ export function createMp4PlaybackSession({
   makeController = () => new AbortController(),
   apiDeadline = 120000, mediaIdleDeadline = 30000, mediaTotalDeadline = 120000,
 }) {
-  let active = null, sequence = 0, state = {phase:"request", key:0, src:"", error:"", elapsed:0, percent:null, index:0, count:0, hasPlayed:false};
+  let active = null, sequence = 0, state = {phase:"request", key:0, src:"", audioSrc:"", error:"", elapsed:0, percent:null, index:0, count:0, hasPlayed:false};
   function set(next) {
     if (Object.keys(next).every(key => Object.is(state[key], next[key]))) return;
     state = {...state, ...next};
@@ -16,7 +16,7 @@ export function createMp4PlaybackSession({
   }
   function fail(message) {
     cancel();
-    set({phase:"error", src:"", error:message});
+    set({phase:"error", src:"", audioSrc:"", error:message});
   }
   function choose(index, reason = "") {
     if (!active) return;
@@ -27,20 +27,27 @@ export function createMp4PlaybackSession({
     active.mediaStart = active.lastProgress = now();
     active.hasPlayed = false;
     active.lastPlaybackTime = 0;
-    set({phase:"media", key:++sequence, src:active.urls[index], error:"", elapsed:0,
+    const candidate = active.urls[index];
+    set({phase:"media", key:++sequence, src:candidate.url, audioSrc:candidate.audioUrl, error:"", elapsed:0,
       percent:null, index:index+1, count:active.urls.length, hasPlayed:false});
   }
   async function start(id, quality = "360p") {
     cancel();
     const ctx = {controller:makeController(), started:now(), urls:[], mediaStart:0, lastProgress:0, hasPlayed:false};
     active = ctx;
-    set({phase:"request", key:++sequence, src:"", error:"", elapsed:0, percent:null, index:0, count:0, hasPlayed:false});
+    set({phase:"request", key:++sequence, src:"", audioSrc:"", error:"", elapsed:0, percent:null, index:0, count:0, hasPlayed:false});
     try {
       if (!/^[A-Za-z0-9_-]{11}$/.test(id || "")) throw new Error("動画IDが不正です。");
       const data = await fetchStream(id, {signal:ctx.controller.signal, timeout:apiDeadline, retries:0, cache:"no-store"});
       if (active !== ctx) return;
-      ctx.urls = [...new Set(selectCandidates(data, quality).map(item => item.url).filter(Boolean))];
-      if (!ctx.urls.length) { fail(quality === "auto" ? "音声付き720p・360pのMP4が提供されていません。" : `${quality}の音声付きMP4が提供されていません。設定で画質を変更してください。`); return; }
+      const seen = new Set();
+      ctx.urls = selectCandidates(data, quality).filter(item => {
+        if (!item?.url) return false;
+        const key = JSON.stringify([item.url,item.audioUrl || ""]);
+        if (seen.has(key)) return false;
+        seen.add(key);return true;
+      }).map(item => ({url:item.url,audioUrl:item.audioUrl || ""}));
+      if (!ctx.urls.length) { fail(quality === "auto" ? "720pの映像・音声、または音声付き360p MP4が提供されていません。" : quality === "720p" ? "720pの音声付きMP4、または同期再生に必要な映像・音声が提供されていません。設定で画質を変更してください。" : "360pの音声付きMP4が提供されていません。設定で画質を変更してください。"); return; }
       choose(0);
     } catch (error) {
       if (active !== ctx) return;

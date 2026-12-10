@@ -75,7 +75,7 @@ RESULTING FROM THE USE OF THIS SOFTWARE.
         }
       }
     </script>
-    <script type="module" crossorigin src="./assets/index-v2231-shared-thumbnails.js"></script>
+    <script type="module" crossorigin src="./assets/index-v2232-mp4-sync.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-v2223-elastic-glass.css">
   </head>
 

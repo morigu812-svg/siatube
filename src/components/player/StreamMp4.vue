@@ -2,7 +2,7 @@
   <div style="position:relative;aspect-ratio:16/9;background:#000;color:#fff;display:grid;place-items:center;overflow:hidden">
     <PlayerLoading v-if="state.phase === 'request'">
       <span style="position:relative;z-index:2;color:#fff;font-size:15px;font-weight:600;text-align:center">MP4（{{ quality === "auto" ? "自動" : quality }}）配信URLを取得中… {{ state.elapsed }}秒</span>
-      <small style="color:#fff;text-align:center">サーバーの応答待ち・v2.2.31</small>
+      <small style="color:#fff;text-align:center">サーバーの応答待ち・v2.2.32</small>
       <button type="button" style="pointer-events:auto;border:1px solid #ffffff70;background:#fff;color:#111;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer" @click="retry">取得し直す</button>
     </PlayerLoading>
     <div v-else-if="state.phase === 'error'" role="alert" style="padding:16px;text-align:center">
@@ -10,14 +10,15 @@
       <button type="button" style="pointer-events:auto;border:1px solid #ffffff70;background:#fff;color:#111;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer" @click="retry">再取得</button>
     </div>
     <template v-else-if="state.src">
-      <video ref="player" :key="state.key" :data-mp4-key="state.key" :src="state.src" controls playsinline
-        :autoplay="loadAutoplay()" :preload="loadAutoplay() ? 'auto' : 'metadata'"
+      <video ref="player" :key="state.key" :data-mp4-key="state.key" :src="state.audioSrc ? undefined : state.src" controls playsinline
+        :autoplay="!state.audioSrc && loadAutoplay()" :preload="state.audioSrc || loadAutoplay() ? 'auto' : 'metadata'"
         style="width:100%;height:100%;object-fit:contain"
         @loadedmetadata="metadataReady" @durationchange="mediaUpdate" @progress="mediaProgress"
         @loadeddata="mediaUpdate" @timeupdate="mediaUpdate" @canplay="mediaCanPlay"
         @playing="mediaPlaying" @waiting="mediaWaiting" @stalled="mediaStalled"
         @seeking="mediaWaiting" @seeked="mediaCanPlay" @pause="mediaPaused"
         @error="mediaError" @ended="ended" />
+      <audio v-if="state.audioSrc" ref="audioPlayer" :key="`audio-${state.key}`" :data-mp4-key="state.key" preload="auto" style="display:none" aria-hidden="true" />
       <div v-if="state.phase === 'manual' || (!state.hasPlayed && state.phase !== 'ready')" style="position:absolute;inset:0;z-index:2;display:grid;place-items:center;pointer-events:none">
         <div role="status" style="display:grid;gap:8px;justify-items:center;padding:12px 20px;background:rgba(0,0,0,.75);color:#fff;border-radius:12px;font-size:14px;font-variant-numeric:tabular-nums">
           <span>{{ state.phase === 'manual' ? '再生ボタンを押してください' : 'MP4データを読み込み中…' }}</span>
@@ -36,42 +37,75 @@ import { getMp4BufferedPercent } from "@/utils/player/mp4BufferProgress.js";
 import { createMp4PlaybackSession } from "@/utils/player/mp4PlaybackSession.js";
 import PlayerLoading from "./PlayerLoading.vue";
 import { getJson } from "@/services/api/siatubeApi.js";
-import { selectMp4DownloadCandidates } from "@/services/api/siatubeAdapters.js";
+import { selectMp4PlaybackCandidates } from "@/services/api/siatubeAdapters.js";
+import { createSyncPlayback } from "@/utils/player/syncPlayback.js";
+import { createMp4PairBinding } from "@/utils/player/mp4PairBinding.js";
 import { loadMp4Quality } from "@/services/storage/mp4Quality.js";
 import { loadAutoplay } from "@/services/storage/settingsManager.js";
 import { pushToAutoplayHistory, getAutoplayCandidateId } from "@/utils/player/autoplayManager.js";
 const props = defineProps({ videoId: { type: String, required: true } });
 const emit = defineEmits(["ended", "play-autoplay-candidate", "autoplay-no-suitable-video"]);
-const state = ref({phase:"request", key:0, src:"", error:"", elapsed:0, percent:null, index:0, count:0, hasPlayed:false});
+const state = ref({phase:"request", key:0, src:"", audioSrc:"", error:"", elapsed:0, percent:null, index:0, count:0, hasPlayed:false});
 const player = ref(null);
+const audioPlayer = ref(null);
+let pair = null;
+function disposePair() { const previous = pair; pair = null; previous?.dispose(); }
 const refresh = ref(0);
 const quality = ref(loadMp4Quality());
 const session = createMp4PlaybackSession({
   fetchStream: (id, options) => getJson("/api/stream/" + encodeURIComponent(id), options),
-  selectCandidates: selectMp4DownloadCandidates,
-  onChange: next => { state.value = next; },
+  selectCandidates: selectMp4PlaybackCandidates,
+  onChange: next => {
+    if (next.key !== state.value.key || !next.src) disposePair();
+    state.value = next;
+  },
 });
 watch([() => props.videoId, refresh], ([id], _previous, onCleanup) => {
   quality.value = loadMp4Quality();
   void session.start(id, quality.value);
   const timer = setInterval(() => {
-    observePlayback(player.value);
+    if (state.value.audioSrc) pair?.inspect();
+    else observePlayback(player.value);
     session.tick();
   }, 500);
-  onCleanup(() => { clearInterval(timer); session.cancel(); });
+  onCleanup(() => { clearInterval(timer); disposePair(); session.cancel(); });
 }, {immediate:true});
+watch([() => state.value.key, player, audioPlayer], ([key,video,audio], _old, onCleanup) => {
+  disposePair();
+  if (!state.value.audioSrc || !video || !audio ||
+      Number(video.getAttribute("data-mp4-key")) !== key ||
+      Number(audio.getAttribute("data-mp4-key")) !== key) return;
+  const isCurrent = () => state.value.key === key && !!state.value.audioSrc && player.value === video && audioPlayer.value === audio;
+  const getPercent = () => {
+    const v = getMp4BufferedPercent(video,true), a = getMp4BufferedPercent(audio,true);
+    return v === null || a === null ? null : Math.min(v,a);
+  };
+  try {
+    const binding = createMp4PairBinding({
+      video,audio,videoUrl:state.value.src,audioUrl:state.value.audioSrc,createSyncPlayback,isCurrent,getPercent,
+      onEvent: (type,percent) => session.event(key,type,percent),autoplay:loadAutoplay(),
+    });
+    if (!isCurrent()) { binding.dispose(); return; }
+    pair = binding;
+    onCleanup(() => { if (pair === binding) disposePair(); else binding.dispose(); });
+    if (loadAutoplay()) binding.play();
+    else binding.inspect();
+  } catch {
+    if (isCurrent()) session.event(key,"error");
+  }
+}, {flush:"post"});
 function retry() { refresh.value += 1; }
 function current(event) {
   const element = event.currentTarget;
   return element === player.value && Number(element?.getAttribute("data-mp4-key")) === state.value.key;
 }
 function send(type, event) {
-  if (!current(event)) return;
+  if (!current(event) || state.value.audioSrc) return;
   session.event(state.value.key, type, getMp4BufferedPercent(event.currentTarget, true));
 }
 function mediaProgress(event) { send("progress",event); }
 function observePlayback(element) {
-  if (!element || Number(element.getAttribute("data-mp4-key")) !== state.value.key) return;
+  if (state.value.audioSrc || !element || Number(element.getAttribute("data-mp4-key")) !== state.value.key) return;
   session.observe(state.value.key, element, getMp4BufferedPercent(element, true));
 }
 function mediaUpdate(event) {
@@ -98,6 +132,7 @@ function mediaError(event) { send("error",event); }
 function playNow() {
   const element = player.value, key = state.value.key;
   if (!element || !state.value.src) return;
+  if (state.value.audioSrc) { pair?.play(); return; }
   session.event(key,"play",getMp4BufferedPercent(element,true));
   try {
     Promise.resolve(element.play()).catch(error => {
@@ -110,7 +145,7 @@ function playNow() {
   } catch { session.event(key,"error"); }
 }
 function metadataReady(event) {
-  if (!current(event)) return;
+  if (!current(event) || state.value.audioSrc) return;
   send("metadata",event);
   if (!loadAutoplay()) send("ready",event);
   else if (event.currentTarget.paused && state.value.phase === "media") playNow();

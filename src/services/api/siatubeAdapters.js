@@ -430,3 +430,38 @@ export function selectMp4Download360Candidates(data) {
 export function selectMp4Download360(data) {
   return selectMp4Download360Candidates(data)[0] || null;
 }
+
+export function selectMp4PlaybackCandidates(data, quality = "360p", locale = "ja") {
+  if (quality !== "720p" && quality !== "auto") return selectMp4DownloadCandidates(data, "360p");
+  const muxed720 = selectMp4DownloadCandidates(data, "720p");
+  const muxed360 = quality === "auto" ? selectMp4DownloadCandidates(data, "360p") : [];
+  const valid = item => item && !item.isM3u8 && !item.hasDrm && /^https:\/\//i.test(item.url);
+  const videoHeight = item => {
+    const declared = Number(item.height);
+    if (declared > 0) return declared;
+    for (const label of [item.resolution,item.formatNote]) {
+      const match = String(label || "").trim().match(/^(?:\d+\s*x\s*)?(\d+)(?:p)?$/i);
+      if (match) return Number(match[1]);
+    }
+    return 0;
+  };
+  const videoScore = item => /avc1|h264/i.test(item.vcodec || item.mimeType || "") ? 1 : 0;
+  const audioScore = item => /^(?:m4a|mp4|aac)$/i.test(item.ext || item.audioExt || "") ||
+    /^audio\/(?:mp4|aac)(?:;|$)/i.test(item.mimeType || "") ? 2 : /^audio\/mpeg(?:;|$)/i.test(item.mimeType || "") ? 1 : 0;
+  const videos = normalizeDownloadStreams(data).video.filter(item =>
+    valid(item) && item.hasVideo && !item.hasAudio && videoHeight(item) === 720 &&
+    (/^mp4$/i.test(item.ext || item.videoExt || "") || /^video\/mp4(?:;|$)/i.test(item.mimeType || ""))
+  ).sort((a,b) => videoScore(b)-videoScore(a));
+  const audios = normalizeStreamFormats(data, locale).filter(item =>
+    valid(item) && item.hasAudio && !item.hasVideo &&
+    /^audio\/(?:mp4|aac|mpeg|webm)(?:;|$)/i.test(item.mimeType || "")
+  ).sort((a,b) => audioScore(b)-audioScore(a) ||
+    (Number(b.abr) || Number(b.bitrate) || 0)-(Number(a.abr) || Number(a.bitrate) || 0));
+  const pairs = [];
+  for (const video of videos.slice(0,3)) {
+    for (const audio of audios.slice(0,2)) {
+      if (video.url !== audio.url) pairs.push({...video, audioUrl:audio.url, height:720});
+    }
+  }
+  return [...muxed720,...pairs,...muxed360];
+}
