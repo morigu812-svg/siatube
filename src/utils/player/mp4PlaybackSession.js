@@ -3,8 +3,9 @@ export function createMp4PlaybackSession({
   makeController = () => new AbortController(),
   apiDeadline = 120000, mediaIdleDeadline = 30000, mediaTotalDeadline = 120000,
 }) {
-  let active = null, sequence = 0, state = {phase:"request", key:0, src:"", error:"", elapsed:0, percent:null, index:0, count:0};
+  let active = null, sequence = 0, state = {phase:"request", key:0, src:"", error:"", elapsed:0, percent:null, index:0, count:0, hasPlayed:false};
   function set(next) {
+    if (Object.keys(next).every(key => Object.is(state[key], next[key]))) return;
     state = {...state, ...next};
     onChange({...state});
   }
@@ -25,14 +26,15 @@ export function createMp4PlaybackSession({
     }
     active.mediaStart = active.lastProgress = now();
     active.hasPlayed = false;
+    active.lastPlaybackTime = 0;
     set({phase:"media", key:++sequence, src:active.urls[index], error:"", elapsed:0,
-      percent:null, index:index+1, count:active.urls.length});
+      percent:null, index:index+1, count:active.urls.length, hasPlayed:false});
   }
   async function start(id) {
     cancel();
     const ctx = {controller:makeController(), started:now(), urls:[], mediaStart:0, lastProgress:0, hasPlayed:false};
     active = ctx;
-    set({phase:"request", key:++sequence, src:"", error:"", elapsed:0, percent:null, index:0, count:0});
+    set({phase:"request", key:++sequence, src:"", error:"", elapsed:0, percent:null, index:0, count:0, hasPlayed:false});
     try {
       if (!/^[A-Za-z0-9_-]{11}$/.test(id || "")) throw new Error("動画IDが不正です。");
       const data = await fetchStream(id, {signal:ctx.controller.signal, timeout:apiDeadline, retries:0, cache:"no-store"});
@@ -83,7 +85,8 @@ export function createMp4PlaybackSession({
     }
     if (type === "playing") {
       active.hasPlayed = true;
-      set({phase:"ready", percent});
+      active.lastProgress = t;
+      set({phase:"ready", percent, hasPlayed:true});
       return;
     }
     if (type === "ready" || type === "pause") {
@@ -100,5 +103,19 @@ export function createMp4PlaybackSession({
     }
     set({percent});
   }
-  return {start, cancel, tick, event, getState:() => ({...state})};
+  // Media clocks are a second source of truth when Safari skips a playing event,
+  // or when a network stall is reported while already-buffered media keeps playing.
+  function observe(key, media, percent = null) {
+    if (!active || !state.src || key !== state.key || !media) return;
+    const position = Number(media.currentTime);
+    if (!Number.isFinite(position)) return;
+    const advanced = position > (active.lastPlaybackTime ?? 0) + 0.001;
+    active.lastPlaybackTime = position;
+    if (advanced && !media.paused && !media.seeking && !media.ended) {
+      event(key, "playing", percent);
+    } else {
+      event(key, "update", percent);
+    }
+  }
+  return {start, cancel, tick, event, observe, getState:() => ({...state})};
 }
