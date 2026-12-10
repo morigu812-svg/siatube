@@ -1,4 +1,4 @@
-export function getMp4BufferedPercent(media) {
+export function getMp4BufferedPercent(media, decimal = false) {
   const duration = media?.duration;
   if (!Number.isFinite(duration) || duration <= 0 || !media.buffered) return null;
   let seconds = 0, end = 0;
@@ -10,5 +10,5 @@ export function getMp4BufferedPercent(media) {
       if (stop > start) { seconds += stop - start; end = stop; }
     }
   } catch { return null; }
-  return Math.min(100, Math.max(0, Math.floor(seconds / duration * 100)));
+  return Math.min(100, Math.max(0, (decimal ? Math.floor(seconds / duration * 1000) / 10 : Math.floor(seconds / duration * 100))));
 }

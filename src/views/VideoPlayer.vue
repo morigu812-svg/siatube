@@ -1,12 +1,12 @@
 <template>
   <div class="page-container yt-watch-page">
-    <div class="main-content" v-if="video">
+    <div class="main-content" v-if="video || (resolvedStreamType === 'mp4' && videoId)">
       <div class="main-video-wrapper">
         <StreamPlayer
           :videoId="videoId"
           :videoTitle="title"
-          :videoArtist="video.author?.name || ''"
-          :videoThumbnail="video.thumbnail || ''"
+          :videoArtist="video?.author?.name || ''"
+          :videoThumbnail="video?.thumbnail || ''"
           :streamType="resolvedStreamType"
           @ended="onPlayerEnded"
           @play-autoplay-candidate="onPlayAutoplayCandidate"
@@ -14,6 +14,7 @@
         />
       </div>
 
+      <template v-if="video">
       <h1 class="video-title" ref="videoTitle">{{ title }}</h1>
       <div class="video-info channel-info">
         <div
@@ -458,6 +459,11 @@
         />
       </div>
       <Comment :videoId="videoId" :commentToken="video?.Commenttoken || null" />
+      </template>
+      <div v-else class="loading-video-details" role="status">
+        <span>{{ error ? '動画の詳細情報を取得できませんでした。' : 'タイトル・関連動画を別途取得中…' }}</span>
+        <button v-if="error" class="reload-btn" type="button" @click="reloadVideo">詳細情報を再取得</button>
+      </div>
     </div>
 
     <section v-else-if="!error" class="main-content watch-loading-state" aria-busy="true">

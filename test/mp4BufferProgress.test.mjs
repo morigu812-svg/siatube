@@ -12,3 +12,10 @@ test("reports only actual buffered time including gaps after seeking", () => {
     assert.equal(getMp4BufferedPercent(media(100,ranges)),expected);
   }
 });
+
+test("long videos report actual tenths of a percent", () => {
+  assert.equal(getMp4BufferedPercent(media(7200, [[0, 18]]), true), 0.2);
+  assert.equal(getMp4BufferedPercent(media(7200, [[0, 72]]), true), 1);
+  assert.equal(getMp4BufferedPercent(media(7200, [[0, 7200]]), true), 100);
+  assert.equal(getMp4BufferedPercent(media(NaN, []), true), null);
+});
