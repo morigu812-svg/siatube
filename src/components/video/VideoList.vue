@@ -195,14 +195,25 @@ export default {
       if (this.sequentialThumbnails &&
           (this.thumbnailFailed.includes(index) ||
            (index !== this.thumbnailCursor && index >= this.thumbnailFinished))) return;
-      // If the supplied high-resolution image fails, try the existing medium image once.
-      const medium = video.thumbnails?.medium?.url;
-      if (video.type !== "channel" && medium && event.target?.dataset &&
-          !event.target.dataset.mediumFallback &&
-          this.normalizeKazuImageSource(medium) !== event.target.getAttribute("src")) {
-        event.target.dataset.mediumFallback = "true";
-        event.target.src = this.normalizeKazuImageSource(medium);
-        return;
+      // Try remaining supplied candidates in resolution order; never invent a new source.
+      const candidates = video.thumbnails?.candidates;
+      if (video.type !== "channel" && Array.isArray(candidates) && event.target?.dataset) {
+        const sources = candidates.map(item => this.normalizeKazuImageSource(item.url)).filter(Boolean);
+        const current = event.target.getAttribute("src");
+        const next = sources[sources.indexOf(current) + 1];
+        if (next && next !== current) {
+          event.target.src = next;
+          return;
+        }
+      } else {
+        const medium = video.thumbnails?.medium?.url;
+        if (video.type !== "channel" && medium && event.target?.dataset &&
+            !event.target.dataset.mediumFallback &&
+            this.normalizeKazuImageSource(medium) !== event.target.getAttribute("src")) {
+          event.target.dataset.mediumFallback = "true";
+          event.target.src = this.normalizeKazuImageSource(medium);
+          return;
+        }
       }
       if (!this.sequentialThumbnails) {
         if (video.type === "channel") this.onChannelIconError(event);

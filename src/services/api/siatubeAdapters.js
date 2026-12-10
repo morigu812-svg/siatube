@@ -1,5 +1,5 @@
 import { resolveThumbnailSource } from "../network/thumbnailSource.js";
-import { normalizeKazuEmbeddedRaster } from "../media/thumbnailDisplay.js";
+import { kazuRankThumbnailSet } from "../media/thumbnailQuality.js";
 
 function firstNonEmpty(...values) {
   return values.find((value) => value !== null && value !== undefined && value !== "") ?? "";
@@ -29,23 +29,8 @@ function thumbnailSet(thumbnails, fallback = "") {
     const url = resolveThumbnailSource(item);
     return url ? { ...(item && typeof item === "object" ? item : {}), url } : null;
   }).filter(Boolean);
-  // Prefer actual image bytes already present in the response when available.
-  // This does not fetch anything or alter the existing network selection.
-  const embedded = list.filter(item => normalizeKazuEmbeddedRaster(item.url));
-  if (normalizeKazuEmbeddedRaster(fallback) && !embedded.some(item => item.url === fallback)) {
-    embedded.push({ url: fallback });
-  }
-  const sorted = (embedded.length ? embedded : list).slice().sort((a, b) => (Number(a.width) || 0) - (Number(b.width) || 0));
-  const medium = sorted.find((item) => (Number(item.width) || 0) >= 320) || sorted.at(-1);
-  const standard = sorted.at(-1) || medium;
-  const defaultValue = sorted[0] || medium || standard;
-  const fallbackItem = fallback ? { url: fallback } : undefined;
-
-  return {
-    default: defaultValue || fallbackItem,
-    medium: medium || fallbackItem,
-    standard: standard || fallbackItem,
-  };
+  if (fallback && !list.some(item => item.url === fallback)) list.push({url:fallback});
+  return kazuRankThumbnailSet(list);
 }
 
 export function normalizeSearchItem(item) {

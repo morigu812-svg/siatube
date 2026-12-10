@@ -47,6 +47,7 @@
 import VideoList from "@/components/video/VideoList.vue";
 import { search as searchSiaTube } from "@/services/api/siatubeApi.js";
 import { normalizeSearchItems } from "@/services/api/siatubeAdapters.js";
+import { getCachedTrendData, loadSharedTrendData, applySharedTrendThumbnails } from "@/services/media/sharedTrendData.js";
 
 export default {
   components: { VideoList },
@@ -108,7 +109,8 @@ export default {
         const data = await searchSiaTube({ query: token ? "" : q, token });
         if (sequence !== this.searchSequence) return;
 
-        const incoming = normalizeSearchItems(data?.items);
+        const cachedTrend = getCachedTrendData();
+        const incoming = applySharedTrendThumbnails(normalizeSearchItems(data?.items), cachedTrend);
         if (append) {
           const seen = new Set(
             this.videos.map((item) => `${item.type}:${item.id}:${item.playlistId || ""}`)
@@ -125,6 +127,12 @@ export default {
           this.videos = incoming;
         }
         this.continuationToken = data?.continuationToken || null;
+        // Do not block the text results or start one request per image.
+        if (!cachedTrend) {
+          void loadSharedTrendData().then(trend => {
+            if (sequence === this.searchSequence) this.videos = applySharedTrendThumbnails(this.videos, trend);
+          }).catch(() => {});
+        }
       } catch (e) {
         console.warn("fetchSearchResults error:", e);
         if (sequence === this.searchSequence) {

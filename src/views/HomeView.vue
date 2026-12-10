@@ -39,6 +39,7 @@
 <script>
 import VideoList from "@/components/video/VideoList.vue";
 import { APP_VERSION } from "@/config/version.js";
+import { loadSharedTrendData } from "@/services/media/sharedTrendData.js";
 
 export default {
   components: { VideoList },
@@ -80,10 +81,7 @@ export default {
       this.loading = true;
       this.error = null;
       try {
-        const res = await fetch("https://raw.githubusercontent.com/ajgpw/youtubedata/refs/heads/main/trend-base64.json", {redirect: "follow",});
-        if (!res.ok) throw new Error("データ取得失敗");
-        const data = await res.json();
-        this.trend = data;
+        this.trend = await loadSharedTrendData();
       } catch (e) {
         this.error = e?.message || "データ取得失敗";
       } finally {
