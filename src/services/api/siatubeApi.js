@@ -1,7 +1,8 @@
 import { SIATUBE_API_ORIGIN } from "../../config/api.js";
-import { kazuReportApiError, kazuClearMusicCachesOnError } from "../diagnostics/errorReporter.js";
-import { createKazuApiTraffic, kazuIsRateLimited, kazuMetadataCacheTtl, kazuRateMessage } from "./apiTrafficControl.js";
+import { kazuReportApiError, kazuClearMusicCachesOnError, kazuNotifyMusicCacheDeletion } from "../diagnostics/errorReporter.js";
+import { createKazuApiTraffic, kazuIsRateLimited, kazuMetadataCacheTtl, kazuRateMessage, kazuInvalidCacheValue } from "./apiTrafficControl.js";
 import { guardedGet } from "../guard/guarded-request.js";
+import { isStandaloneMusicEdition } from "../../utils/musicEdition.js";
 import { redactGuardPayload, redactGuardUrl } from "../guard/guard-session.js";
 import { loadDisableTimeouts } from "../storage/settingsManager.js";
 import { normalizeThumbnailPayload } from "../network/thumbnailSource.js";
@@ -406,10 +407,12 @@ function finalizeRequestError(error, proxyUrl, proxyTransport) {
   finalError.proxyUrl = proxyUsed ? proxyUrl : null;
   finalError.proxyTransport = proxyUsed ? proxyTransport : null;
   if (kazuIsRateLimited(finalError)) {
-    // Discard local response caches only after the rate-limit error is final.
-    // Preserve Retry-After, the shared cooldown, and the existing retry budget.
-    clearApiResponseCache();
-    streamCache.clear();
+    // Music keeps valid successful responses during rate limits. The existing
+    // retry budget, cooldown and authorization policy remain unchanged.
+    if(!isStandaloneMusicEdition()){
+      clearApiResponseCache();
+      streamCache.clear();
+    }
     finalError.status=429;
     finalError.code="RATE_LIMITED";
     finalError.connectionFailure=false;
@@ -421,10 +424,15 @@ function finalizeRequestError(error, proxyUrl, proxyTransport) {
   if (!/CHALLENGE|VERIFY|POW_FAILED/i.test(String(finalError.code || "")) &&
       ([401,403].includes(Number(finalError.status)) ||
        /UNAUTHORIZED|FORBIDDEN|DENIED/i.test(String(finalError.code || "")))) {
-    clearApiResponseCache();
+    // An authorization refusal can invalidate all data for this connection.
+    // Preserve this existing safety rule; never reuse data after authorization fails.
+    const removed=clearApiResponseCache()+streamCache.size;
     streamCache.clear();
+    kazuNotifyMusicCacheDeletion(removed);
   }
+  const streamCountBeforeDenial=streamCache.size;
   discardDeniedPlaybackCache(finalError);
+  kazuNotifyMusicCacheDeletion(streamCountBeforeDenial-streamCache.size);
   // A generic access denial is not a challenge. Do not retry or switch routes.
   if (finalError.status === 401 || finalError.status === 403) {
     finalError.retryable = false;
@@ -482,7 +490,17 @@ function delay(ms, signal) {
  * Perform a GET request against the configured SiaTube origin and parse JSON.
  */
 const kazuApiTraffic = createKazuApiTraffic({sleep:delay,makeAbort:abortError,minSpacing:300,cacheLimit:20,onRateLimitWait:()=>kazuClearMusicCachesOnError({status:429,code:"RATE_LIMITED"})});
-export function clearApiResponseCache() { kazuApiTraffic.clearCache(); }
+export function clearApiResponseCache() { return kazuApiTraffic.clearCache(); }
+export function pruneInvalidMusicApiCaches(){
+  let removed=kazuApiTraffic.pruneInvalidCache();
+  const now=Date.now();
+  for(const [key,entry] of streamCache){
+    if(!entry || now-entry.createdAt>=STREAM_CACHE_TTL_MS || kazuInvalidCacheValue(entry.data)){
+      streamCache.delete(key);removed++;
+    }
+  }
+  return removed;
+}
 export async function getJson(path, options = {}) {
   let timeout=normalizeTimeout(options.timeout);
   try { if(loadDisableTimeouts())timeout=0; } catch {}

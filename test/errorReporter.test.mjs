@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {kazuDiagnosticRecord,kazuDiagnosticApiOperation,kazuDiagnosticPage,kazuDiagnosticVueContext} from "../src/services/diagnostics/errorReporter.js";
 test("privacy and canonical HTTP status",()=>{
  const event=kazuDiagnosticRecord({code:"HTTP_ERROR",status:403,message:"secret"},{operation:"search",page:"search",transport:"jsonp"});
- assert.deepEqual(event,{version:"2.2.99",page:"search",operation:"search",code:"HTTP_ERROR",status:403,transport:"jsonp",count:1});
+ assert.deepEqual(event,{version:"2.2.100",page:"search",operation:"search",code:"HTTP_ERROR",status:403,transport:"jsonp",count:1});
  assert.equal(kazuDiagnosticApiOperation("https://x.test/api/video/private?q=secret"),"video");
  assert.equal(kazuDiagnosticRecord({name:"AbortError"}),null);
  const row=new Function(readFileSync(new URL("../deploy/error-logger/Code.gs",import.meta.url),"utf8")+";return kazuLogRow;")();
@@ -55,19 +55,19 @@ test("HTTP refusal retains the confirmed status without leaking unknown provider
 
 test("error cache cleanup is scoped to Music and leaves persistent data and policy state alone",async()=>{
  const {kazuRegisterMusicCacheCleanup,kazuClearMusicCachesOnError}=await import("../src/services/diagnostics/errorReporter.js");
- const caches=Array.from({length:5},()=>new Map([["old","data"]]));
+ const caches=Array.from({length:5},()=>new Map([["good","data"],["bad",null]]));
  const history=["song"],settings={quality:"720p"},cooldown={remaining:60};
  const music={getAttribute:key=>key==="data-kazu-edition"?"music":null},tube={getAttribute:()=>null};
- kazuRegisterMusicCacheCleanup(caches.map(cache=>()=>cache.clear()));
+ kazuRegisterMusicCacheCleanup(caches.map(cache=>()=>cache.delete("bad")?1:0));
  try{
   assert.equal(kazuClearMusicCachesOnError({status:503},tube),false);
-  assert.ok(caches.every(cache=>cache.size===1));
+  assert.ok(caches.every(cache=>cache.size===2));
   assert.equal(kazuClearMusicCachesOnError({name:"AbortError"},music),false);
   assert.equal(kazuClearMusicCachesOnError({code:"TEST"},music),false);
   for(const error of [{status:429},{status:403},{status:503},{code:"TIMEOUT"},new TypeError("test error")]){
-   caches.forEach(cache=>cache.set("old","data"));
+   caches.forEach(cache=>cache.set("bad",null));
    assert.equal(kazuClearMusicCachesOnError(error,music),true);
-   assert.ok(caches.every(cache=>cache.size===0));
+   assert.ok(caches.every(cache=>cache.size===1&&cache.get("good")==="data"));
   }
   assert.deepEqual(history,["song"]);assert.deepEqual(settings,{quality:"720p"});assert.equal(cooldown.remaining,60);
  }finally{kazuRegisterMusicCacheCleanup([]);}
@@ -83,7 +83,7 @@ test("Music cleanup shows one nonblocking success notice only after completed cl
   body:{appendChild(element){notice=element;appends++}}
  };
  const music={getAttribute:()=> "music",ownerDocument:doc},tube={getAttribute:()=>null,ownerDocument:doc};
- kazuRegisterMusicCacheCleanup([()=>{clears++}]);
+ kazuRegisterMusicCacheCleanup([()=>{clears++;return 1}]);
  try{
   assert.equal(kazuClearMusicCachesOnError({status:503},tube),false);
   assert.equal(kazuClearMusicCachesOnError({name:"AbortError"},music),false);
@@ -94,6 +94,9 @@ test("Music cleanup shows one nonblocking success notice only after completed cl
   assert.equal(kazuClearMusicCachesOnError({status:503},music),true);
   assert.equal(appends,1);assert.equal(clears,2);
   t.mock.timers.tick(3000);
+  assert.equal(notice,null);
+  kazuRegisterMusicCacheCleanup([()=>0]);
+  assert.equal(kazuClearMusicCachesOnError({status:503},music),false);
   assert.equal(notice,null);
   kazuRegisterMusicCacheCleanup([()=>{throw Error("cleanup failed")}]);
   assert.equal(kazuClearMusicCachesOnError({status:503},music),false);

@@ -1,4 +1,4 @@
-const KAZU_DIAGNOSTIC_VERSION="2.2.99";
+const KAZU_DIAGNOSTIC_VERSION="2.2.100";
 // Clear only disposable application data. Never reset authorization, traffic
 // cooldowns, failure state, saved history, preferences, or active playback.
 let kazuMusicCacheClearers=[];
@@ -9,10 +9,17 @@ export function kazuClearMusicCachesOnError(error, root=globalThis.document?.doc
   if(root?.getAttribute?.("data-kazu-edition")!=="music")return false;
   if(error?.name==="AbortError"||["ABORTED","TEST"].includes(error?.code))return false;
   if(!kazuMusicCacheClearers.length)return false;
-  let complete=true;
-  for(const clear of kazuMusicCacheClearers){try{clear()}catch{complete=false}}
-  if(complete){try{kazuShowMusicCacheCleared(root?.ownerDocument)}catch{}}
-  return complete;
+  let complete=true,removed=0;
+  for(const clear of kazuMusicCacheClearers){
+    try{const count=clear();if(Number.isInteger(count)&&count>0)removed+=count;}catch{complete=false}
+  }
+  if(complete)kazuNotifyMusicCacheDeletion(removed,root);
+  return complete&&removed>0;
+}
+export function kazuNotifyMusicCacheDeletion(removed,root=globalThis.document?.documentElement){
+  if(removed>0&&root?.getAttribute?.("data-kazu-edition")==="music"){
+    try{kazuShowMusicCacheCleared(root?.ownerDocument)}catch{}
+  }
 }
 let kazuMusicCacheNoticeTimer=null;
 function kazuShowMusicCacheCleared(doc){

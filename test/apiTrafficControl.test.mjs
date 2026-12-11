@@ -85,3 +85,19 @@ test("a failing cleanup callback cannot interrupt a rate-limit wait",async()=>{
  await gate.run(async()=>({status:429,retryAfter:4}));
  await gate.wait();assert.equal(now,4000);
 });
+
+
+test("invalid-only pruning retains successful cache entries and expires old entries",async()=>{
+ let now=0,requests=0;
+ const gate=createKazuApiTraffic({now:()=>now,sleep:async()=>{},makeAbort:abort});
+ const good={items:[1]},bad={ok:false,status:429},old={items:[2]};
+ await gate.cached("good",10000,async()=>good);
+ await gate.cached("bad",10000,async()=>bad);
+ await gate.cached("old",1000,async()=>old);
+ now=1000;
+ assert.equal(gate.pruneInvalidCache(),2);
+ assert.equal(gate.pruneInvalidCache(),0);
+ assert.equal(await gate.cached("good",10000,async()=>{requests++;return {items:[]}}),good);
+ assert.equal(requests,0);
+ assert.deepEqual(await gate.cached("bad",10000,async()=>({items:[3]})),{items:[3]});
+});

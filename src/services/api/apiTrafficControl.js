@@ -23,6 +23,10 @@ export function kazuIsTemporaryServiceFailure(value){
 export function kazuRateMessage(seconds) {
   return "配信元の通信制限中です。約"+Math.max(1,Math.ceil(seconds))+"秒後に再試行してください。";
 }
+export function kazuInvalidCacheValue(value){
+  return value==null || value?.ok===false || value?.unavailable===true ||
+    Boolean(value?.error) || Number(value?.status)>=400;
+}
 export function createKazuApiTraffic({
   now = Date.now, sleep, makeAbort, makeController = () => new AbortController(),
   maxConcurrent = 2, maxWait = 60000, cacheLimit = 12, minSpacing = 0,
@@ -150,7 +154,16 @@ export function createKazuApiTraffic({
       if(signal?.aborted)onAbort();
     });
   }
-  return {run,wait,remaining,cached,clearCache:()=>cache.clear()};
+  function pruneInvalidCache(){
+    let removed=0;
+    for(const [key,entry] of cache){
+      if(!entry || entry.expires<=now() || kazuInvalidCacheValue(entry.value)){
+        cache.delete(key);removed++;
+      }
+    }
+    return removed;
+  }
+  return {run,wait,remaining,cached,pruneInvalidCache,clearCache:()=>{const count=cache.size;cache.clear();return count;}};
 }
 export function kazuMetadataCacheTtl(path,options={}) {
   const query=options.query || {};

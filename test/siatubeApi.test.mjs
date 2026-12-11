@@ -723,7 +723,7 @@ test("KazuMusic discards transient response caches on HTTP 403 without automatic
   assert.equal(calls, 5);
 });
 
-test("KazuMusic clears response caches on final 429 and preserves Retry-After", async (t) => {
+test("KazuMusic retains valid response caches on final 429 and preserves Retry-After", async (t) => {
   clearStreamCache();
   clearApiResponseCache();
   const originalFetch = globalThis.fetch;
@@ -755,11 +755,14 @@ test("KazuMusic clears response caches on final 429 and preserves Retry-After", 
   assert.equal(calls.length, 2);
   await assert.rejects(suggest("rate-denial-probe", {retries:0}), (error) => error.status === 429);
   assert.equal(calls.length, 3, "Cache cleanup must not send a request");
-  // A subsequent separate operation still observes the server's cooldown.
+  // Existing valid data does not require a network request.
   await suggest("rate-cache-probe");
   await stream("dQw4w9WgXcQ");
-  assert.equal(calls.length, 5);
-  assert.ok(calls[3] - calls[2] >= 1000, "Retry-After must survive cache cleanup");
+  assert.equal(calls.length, 3);
+  // Any new network request must still observe Retry-After.
+  await suggest("new-rate-cache-probe");
+  assert.equal(calls.length,4);
+  assert.ok(calls[3]-calls[2]>=1000,"Retry-After must survive cache pruning");
 });
 
 test("KazuTube discards transient response caches on HTTP 401 without automatic retry", async (t) => {
