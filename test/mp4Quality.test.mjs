@@ -22,3 +22,18 @@ test("720p only accepts audio-and-video MP4; automatic tries 720p before 360p",(
   assert.deepEqual(selectMp4DownloadCandidates(sd,"720p"),[]);
   assert.equal(selectMp4DownloadCandidates(sd,"auto")[0].url,"https://media.example/sd.mp4");
 });
+
+
+test("Music defaults to 720p and preserves explicit MP4 quality preferences",()=>{
+  const previousDocument=globalThis.document;
+  globalThis.document={documentElement:{getAttribute:key=>key==="data-kazu-edition"?"music":null}};
+  try {
+    const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};
+    assert.equal(loadMp4Quality(storage),"720p");
+    assert.equal(loadMp4Quality({getItem(){throw Error("unavailable")}}),"720p");
+    saveMp4Quality("360p",storage);
+    assert.equal(loadMp4Quality(storage),"360p");
+    saveMp4Quality("auto",storage);
+    assert.equal(loadMp4Quality(storage),"auto");
+  } finally { if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument; }
+});

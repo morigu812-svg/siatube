@@ -19,9 +19,13 @@
       <!-- コンテンツ -->
 
       <div class="settings-modal-content">
+        <template v-for="section in settingsSectionOrder" :key="section">
+        <template v-if="section === 'diagnostics'">
         <section v-if="!musicEdition" class="settings-section"><h3>エラー診断</h3><p style="font-size:.85rem;line-height:1.5">障害調査のため、匿名のエラー診断情報は初期設定で自動送信されます。チェック操作は不要です。検索語、動画ID、認証情報は送信しません。</p><label><input type="checkbox" :checked="!kazuDiagnosticsEnabled()" :disabled="!kazuDiagnosticsConfigured()" @change="kazuSetDiagnosticsEnabled(!$event.target.checked)" /> 匿名エラーログの自動送信を停止</label><small v-if="!kazuDiagnosticsConfigured()" style="display:block">受信APIの設定待ち</small><button type="button" class="proxy-default-button" @click="kazuTestDiagnostics">エラー通信のテスト</button><small style="display:block">GASから保存完了の応答が返るか確認します。</small></section>
+        </template>
 
 
+        <template v-if="section === 'proxy'">
         <!-- リクエストプロキシ -->
         <section class="settings-section">
           <h3>リクエストプロキシ</h3>
@@ -130,7 +134,9 @@
             </button>
           </div>
         </section>
+        </template>
 
+        <template v-if="section === 'playback'">
         <!-- デフォルト再生方式 -->
         <section class="settings-section">
           <h3>デフォルト再生方式</h3>
@@ -192,7 +198,9 @@
             >
           </template>
         </section>
+        </template>
 
+        <template v-if="section === 'mp4Quality'">
         <section v-if="!musicEdition" class="settings-section">
           <h3>MP4モードの画質</h3>
           <label>
@@ -205,7 +213,9 @@
           </label>
           <small>720pの音声付きMP4がなければ映像と音声を同期再生します。自動では720pが使えない場合に360pを試します。次の動画から適用されます。</small>
         </section>
+        </template>
 
+        <template v-if="section === 'shorts'">
         <section v-if="!musicEdition" class="settings-section">
           <h3>ショート動画の最低再生回数</h3>
           <label>
@@ -217,7 +227,9 @@
           </label>
           <small>0＝制限なし。例：10＝10万回以上、100＝100万回以上。設定変更はショートにすぐ適用されます。再生回数不明の動画は、制限ありの場合に除外されます。</small>
         </section>
+        </template>
 
+        <template v-if="section === 'type2Quality'">
         <!-- 優先画質 -->
         <section v-if="!musicEdition" class="settings-section">
           <h3>タイプ２優先画質</h3>
@@ -235,7 +247,9 @@
           </label>
           <small>自動、または指定解像度がない場合は自動選択になります</small>
         </section>
+        </template>
 
+        <template v-if="section === 'ambient'">
         <!-- アンビエントライト -->
         <section v-if="!musicEdition" class="settings-section">
           <h3><button type="button" @click="handleAmbientHeadingTap" style="appearance:none;border:0;background:transparent;padding:0;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation">アンビエントライト</button></h3>
@@ -251,7 +265,9 @@
             動画の色をプレーヤーの周囲に広げます。タイプ２は再生映像に連動します。通常（タイプ１／YouTube Education）は初期状態でオフです。動画内の再生設定でオンにするたびに「このタブ」の共有許可が必要です。ここでオフにすると共有も終了します。
           </small>
         </section>
+        </template>
 
+        <template v-if="section === 'autoplay'">
         <!-- 自動再生設定 -->
         <section class="settings-section">
           <h3>自動再生</h3>
@@ -298,7 +314,9 @@
             </div>
           </div>
         </section>
+        </template>
 
+        <template v-if="section === 'display'">
         <section class="settings-section">
           <h3>表示設定</h3>
           <div class="kazu-design-choices" role="radiogroup" aria-label="デザイン">
@@ -307,7 +325,9 @@
 </div>
           <small>デザインだけを切り替えます。再生設定などは変わりません。</small>
         </section>
+        </template>
 
+        <template v-if="section === 'other'">
         <!-- その他 -->
         <section class="settings-section">
           <h3>その他</h3>
@@ -320,6 +340,8 @@
             タイムアウトを無効化
           </label>
         </section>
+        </template>
+        </template>
       </div>
 
       <!-- フッター -->
@@ -338,6 +360,9 @@
 import { useRouter } from "vue-router";
 import { isStandaloneMusicEdition } from "@/utils/musicEdition.js";
 const musicEdition=isStandaloneMusicEdition();
+const settingsSectionOrder = musicEdition
+  ? ["playback","display","autoplay","proxy","other"]
+  : ["diagnostics","proxy","playback","mp4Quality","shorts","type2Quality","ambient","autoplay","display","other"];
 import { createAmbientTapCounter, enterShortsFromSettings } from "@/router/shortsEntry.js";
 import { kazuGetDesign, kazuSetDesign, kazuIsYouTubeDesign } from "@/services/storage/designManager.js";
 import { kazuDiagnosticsConfigured, kazuDiagnosticsEnabled, kazuSetDiagnosticsEnabled, kazuTestDiagnostics } from "@/services/diagnostics/errorReporter.js";
