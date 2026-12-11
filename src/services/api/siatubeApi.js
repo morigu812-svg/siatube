@@ -389,6 +389,12 @@ function finalizeRequestError(error, proxyUrl, proxyTransport) {
   finalError.proxyUrl = proxyUsed ? proxyUrl : null;
   finalError.proxyTransport = proxyUsed ? proxyTransport : null;
   if (kazuIsRateLimited(finalError)) {
+    // Discard local response caches only after the rate-limit error is final.
+    // Preserve Retry-After, the shared cooldown, and the existing retry budget.
+    if (globalThis.document?.documentElement?.getAttribute?.("data-kazu-edition") === "music") {
+      clearApiResponseCache();
+      streamCache.clear();
+    }
     finalError.status=429;
     finalError.code="RATE_LIMITED";
     finalError.connectionFailure=false;
