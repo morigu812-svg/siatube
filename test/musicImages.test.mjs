@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {normalizeSearchItem} from "../src/services/api/siatubeAdapters.js";
 import {musicVideoRows,musicThumbnailSources,musicAvatarSources,advanceMusicImage,hydrateMusicAvatars,failMusicAvatar} from "../src/services/media/musicMode.js";
 test("music selects highest-resolution supplied thumbnail and falls back to public WebP sizes",()=>{
  const row=musicVideoRows([{id:"abcdefghijk",title:"Song Official Music Video",thumbnails:[{url:"https://img.example/low.webp",width:120},{url:"https://img.example/high.webp",width:1920}],author:{thumbnail:[{url:"https://img.example/avatar.jpg"}]}}])[0];
@@ -26,4 +27,16 @@ test("avatar enrichment respects provider denials",async()=>{
  const row=musicVideoRows([{id:"12345678901",title:"MV",channelId:"UC"+"d".repeat(22)}])[0];
  let calls=0;await hydrateMusicAvatars([row],async()=>{throw {status:403}},async()=>{calls++;return {}},{aborted:false});
  assert.equal(calls,0);assert.equal(row.avatar,"");
+});
+
+
+test("KazuMusic uses the same first API channel icon as KazuTube, including normalized WebP",()=>{
+ const raw={videoId:"abcdefghijk",title:"Song MV",channelName:"Artist",channelIcons:[{url:"https://img.example/first.jpg",width:48},{url:"https://img.example/large.webp",width:512}]};
+ const tube=normalizeSearchItem(raw),music=musicVideoRows([raw])[0];
+ assert.equal(music.avatar,tube.channelIcon);assert.equal(music.avatar,raw.channelIcons[0].url);
+ assert.equal(music.avatarSources[1],raw.channelIcons[1].url);
+ const embedded="data:image/png;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA";
+ const other={...raw,channelIcons:[{url:embedded}]};
+ assert.equal(musicVideoRows([other])[0].avatar,normalizeSearchItem(other).channelIcon);
+ assert.match(normalizeSearchItem(other).channelIcon,/^data:image\/webp;base64,/);
 });

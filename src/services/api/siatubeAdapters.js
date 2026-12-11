@@ -1,5 +1,6 @@
 import { resolveThumbnailSource } from "../network/thumbnailSource.js";
 import { kazuRankThumbnailSet } from "../media/thumbnailQuality.js";
+import { normalizeKazuImageSource } from "../media/thumbnailDisplay.js";
 
 function firstNonEmpty(...values) {
   return values.find((value) => value !== null && value !== undefined && value !== "") ?? "";
@@ -33,11 +34,18 @@ function thumbnailSet(thumbnails, fallback = "") {
   return kazuRankThumbnailSet(list);
 }
 
+export function kazuChannelIcon(item) {
+  const icons = Array.isArray(item?.channelIcons) ? item.channelIcons : [];
+  const raw = icons.find(entry => typeof entry?.url === "string" && entry.url.trim())?.url ||
+    (typeof item?.channelIcon === "string" ? item.channelIcon : "");
+  return normalizeKazuImageSource(raw) || "";
+}
+
 export function normalizeSearchItem(item) {
   if (!item || typeof item !== "object") return null;
 
   if (item.type === "channel") {
-    const icon = asArray(item.channelIcons).find((entry) => entry?.url)?.url || "";
+    const icon = kazuChannelIcon(item);
     return {
       type: "channel",
       id: item.channelId || "",
@@ -55,7 +63,7 @@ export function normalizeSearchItem(item) {
   }
 
   const videoId = item.videoId || "";
-  const channelIcon = asArray(item.channelIcons).find((entry) => entry?.url)?.url || "";
+  const channelIcon = kazuChannelIcon(item);
   const rawViews = String(item.viewCounts?.raw || "").replace(/[^0-9]/g, "");
   const numericViews = rawViews ? Number(rawViews) : 0;
 
