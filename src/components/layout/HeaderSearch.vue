@@ -1,8 +1,7 @@
 <template>
-  <div class="header-wrapper fixed-header">
+  <div class="header-wrapper fixed-header" :class="{ 'kazu-music-header': $route.path === '/music' }">
     <button
       type="button"
-      v-if="$route.path !== '/music'"
       class="toggle-sidebar-button"
       @click="toggleSidebar"
       aria-label="サイドバーを切り替え"
@@ -41,8 +40,8 @@
       <span class="brand-play-icon" aria-hidden="true"></span>
       <span class="brand-name"><span class="brand-main">{{ $route.path === '/music' ? 'KazuTubeMusic' : 'Kazu Tube' }}</span><small>for LINK BASE</small></span>
     </button>
-    <button v-if="!standaloneMusic" type="button" style="flex-shrink:0;border:1px solid var(--border-color);border-radius:999px;background:var(--bg-secondary);color:var(--text-primary);padding:8px 10px;min-height:40px;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer" @click="$router.push($route.path === '/music' ? '/' : '/music')" :aria-label="$route.path === '/music' ? 'Kazu Tubeに切り替え' : 'KazuTubeMusicに切り替え'">{{ $route.path === '/music' ? 'Tube' : '♫ Music' }}</button>
-    <button v-else type="button" style="flex-shrink:0;border:1px solid var(--border-color);border-radius:999px;background:var(--bg-secondary);color:var(--text-primary);padding:8px 10px;min-height:40px;font-size:12px;cursor:pointer" aria-label="設定" @click="emit('open-settings')">⚙ 設定</button>
+    <button v-if="!standaloneMusic" class="kazu-music-header-action" type="button" style="flex-shrink:0;border:1px solid var(--border-color);border-radius:999px;background:var(--bg-secondary);color:var(--text-primary);padding:8px 10px;min-height:40px;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer" @click="$router.push($route.path === '/music' ? '/' : '/music')" :aria-label="$route.path === '/music' ? 'Kazu Tubeに切り替え' : 'KazuTubeMusicに切り替え'">{{ $route.path === '/music' ? 'Tube' : '♫ Music' }}</button>
+    <button v-else class="kazu-music-header-action" type="button" style="flex-shrink:0;border:1px solid var(--border-color);border-radius:999px;background:var(--bg-secondary);color:var(--text-primary);padding:8px 10px;min-height:40px;font-size:12px;cursor:pointer" aria-label="設定" @click="emit('open-settings')">⚙ 設定</button>
     <form
       @submit.prevent="submitSearch"
       class="header-search"

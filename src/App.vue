@@ -12,7 +12,7 @@
     <span class="kazu-inline-skeleton" aria-hidden="true"></span>
     {{ guardProgressMessage }}
   </div>
-  <main class="app-content" :class="{ 'sidebar-closed': !sidebarOpen || route.path === '/music', 'watch-page': route.path === '/watch', 'design-home': route.path === '/', 'design-search': route.path === '/search' }">
+  <main class="app-content" :class="{ 'sidebar-closed': !sidebarOpen || route.path === '/music', 'kazu-music-shell': route.path === '/music', 'kazu-music-expanded': route.path === '/music' && sidebarOpen, 'watch-page': route.path === '/watch', 'design-home': route.path === '/', 'design-search': route.path === '/search' }">
     <div v-if="updateAvailable && temporaryUpdateError" class="version-warning" role="alert">
       <div>
         <strong>自動更新に失敗しました</strong>
