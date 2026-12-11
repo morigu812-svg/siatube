@@ -2,6 +2,7 @@
   <HeaderSearch
     :class="{ 'watch-header': route.path === '/watch' }"
     @search="onSearch"
+    @open-settings="openSettingsModal"
     @toggle-dark-mode="toggleDarkMode"
     @toggle-sidebar="handleToggleSidebar"
     :sidebar-open="sidebarOpen"

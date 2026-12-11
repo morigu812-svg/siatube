@@ -45,5 +45,8 @@ ${externalTags.join("\n")}
     assert.ok(output.includes(tag), `external tag and its attributes remain intact: ${tag}`);
   }
   assert.ok(output.includes('<div id="app"></div>'));
+  const music = await readFile(join(dist, "kazutube-music-full.html.txt"), "utf8");
+  assert.ok(music.includes('<html data-kazu-edition="music">'));
+  assert.ok(music.includes('<script type="module">console.log("<\\/script>");</script>'));
   assert.equal(await readFile(join(dist, "index.html"), "utf8"), html);
 });

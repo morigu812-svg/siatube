@@ -4,6 +4,7 @@ import { search } from "@/services/api/siatubeApi.js";
 import { loadSharedTrendData } from "@/services/media/sharedTrendData.js";
 import StreamPlayer from "@/components/player/StreamPlayer.vue";
 import { createRouter, createWebHistory } from "vue-router";
+import { isStandaloneMusicEdition, guardMusicEdition, createMusicMemoryHistory } from "@/utils/musicEdition.js";
 import { guardShortsEntry } from "./shortsEntry.js";
 import HomeView from "@/views/HomeView.vue";
 import ShortsView from "@/views/ShortsView.vue";
@@ -88,10 +89,13 @@ const routes = [
 ];
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: isStandaloneMusicEdition() ? createMusicMemoryHistory() : createWebHistory(),
   routes,
 });
 
-router.beforeEach(guardShortsEntry);
+router.beforeEach(to => {
+  const edition=guardMusicEdition(to);
+  return edition===true?guardShortsEntry(to):edition;
+});
 
 export default router;

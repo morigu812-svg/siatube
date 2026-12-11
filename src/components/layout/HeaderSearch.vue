@@ -41,7 +41,8 @@
       <span class="brand-play-icon" aria-hidden="true"></span>
       <span class="brand-name"><span class="brand-main">{{ $route.path === '/music' ? 'KazuTubeMusic' : 'Kazu Tube' }}</span><small>for LINK BASE</small></span>
     </button>
-    <button type="button" style="flex-shrink:0;border:1px solid var(--border-color);border-radius:999px;background:var(--bg-secondary);color:var(--text-primary);padding:8px 10px;min-height:40px;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer" @click="$router.push($route.path === '/music' ? '/' : '/music')" :aria-label="$route.path === '/music' ? 'Kazu Tubeに切り替え' : 'KazuTubeMusicに切り替え'">{{ $route.path === '/music' ? 'Tube' : '♫ Music' }}</button>
+    <button v-if="!standaloneMusic" type="button" style="flex-shrink:0;border:1px solid var(--border-color);border-radius:999px;background:var(--bg-secondary);color:var(--text-primary);padding:8px 10px;min-height:40px;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer" @click="$router.push($route.path === '/music' ? '/' : '/music')" :aria-label="$route.path === '/music' ? 'Kazu Tubeに切り替え' : 'KazuTubeMusicに切り替え'">{{ $route.path === '/music' ? 'Tube' : '♫ Music' }}</button>
+    <button v-else type="button" style="flex-shrink:0;border:1px solid var(--border-color);border-radius:999px;background:var(--bg-secondary);color:var(--text-primary);padding:8px 10px;min-height:40px;font-size:12px;cursor:pointer" aria-label="設定" @click="emit('open-settings')">⚙ 設定</button>
     <form
       @submit.prevent="submitSearch"
       class="header-search"
@@ -103,6 +104,8 @@ import searchiconIcon from "@/assets/icons/search-icon.txt?raw";
 import searchIconBlack from "@/assets/icons/search-icon-black.txt?raw";
 
 import { ref, onMounted, onBeforeUnmount, watch } from "vue";
+import { isStandaloneMusicEdition } from "@/utils/musicEdition.js";
+const standaloneMusic=isStandaloneMusicEdition();
 import {
   fetchSearchSuggestions,
   moveSelectionIndex,
@@ -116,6 +119,7 @@ const emit = defineEmits([
   "search",
   "toggle-dark-mode",
   "toggle-sidebar",
+  "open-settings",
 ]);
 
 // Search state

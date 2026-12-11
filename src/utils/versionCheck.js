@@ -1,9 +1,11 @@
+import { isStandaloneMusicEdition } from "./musicEdition.js";
 import { APP_VERSION } from "../config/version.js";
 
 export const VERSION_SOURCE_URL =
   "https://raw.githubusercontent.com/morigu812-svg/siatube/refs/heads/main/version.txt";
 export const LATEST_BUILD_URL =
-  "https://raw.githubusercontent.com/morigu812-svg/siatube/refs/heads/main/dist/siatube-full.html.txt";
+  "https://raw.githubusercontent.com/morigu812-svg/siatube/refs/heads/main/dist/" +
+  (isStandaloneMusicEdition() ? "kazutube-music-full.html.txt" : "siatube-full.html.txt");
 
 export function normalizeVersion(value) {
   return String(value ?? "")
@@ -71,6 +73,9 @@ export async function fetchLatestBuildHtml() {
   const html = await fetchReleaseText(LATEST_BUILD_URL, "text/html,text/plain", 15000);
   if (!/<(?:!doctype\s+html|html)(?:\s|>)/i.test(html)) {
     throw new Error("Invalid latest build response");
+  }
+  if (isStandaloneMusicEdition() && !/<html\b[^>]*\bdata-kazu-edition="music"/i.test(html)) {
+    throw new Error("Invalid Music edition build");
   }
   return html;
 }
