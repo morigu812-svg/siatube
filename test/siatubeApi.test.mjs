@@ -5,6 +5,7 @@ import {
   channel,
   clearStreamCache,
   clearApiResponseCache,
+  discardDeniedPlaybackCache,
   comments,
   isVideoStreamError,
   playlist,
@@ -868,4 +869,30 @@ test("KazuTube clears response caches on final 429 and preserves Retry-After", a
   await stream("dQw4w9WgXcQ");
   assert.equal(calls.length, 5);
   assert.ok(calls[3] - calls[2] >= 1000, "Retry-After must survive cache cleanup");
+});
+
+test("viewing denial evicts only the denied video's cached playback response", async (t) => {
+  clearStreamCache();
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return jsonResponse({streams: {muxed: []}});
+  };
+  t.after(() => { globalThis.fetch = originalFetch; clearStreamCache(); });
+  const denied = "abcdefghijk", other = "lmnopqrstuv";
+  await stream(denied);
+  await stream(other);
+  const warmed = calls;
+  assert.equal(discardDeniedPlaybackCache({code:"YT_150"}, denied), true);
+  assert.equal(calls, warmed, "Cleanup itself must not send requests");
+  await stream(other);
+  assert.equal(calls, warmed, "Unrelated stream cache must survive");
+  await stream(denied);
+  assert.equal(calls, warmed + 1);
+  assert.equal(discardDeniedPlaybackCache({code:"PRIVATE",url:"https://siatube.com/api/stream/"+denied}), true);
+  assert.equal(calls, warmed + 1);
+  assert.equal(discardDeniedPlaybackCache({code:"CHALLENGE_REQUIRED"},other),false);
+  await stream(other);
+  assert.equal(calls, warmed + 1);
 });

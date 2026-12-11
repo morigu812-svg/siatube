@@ -74,7 +74,7 @@ import {
   startEducationAmbientCapture,
   supportsEducationAmbientCapture,
 } from "@/utils/player/educationAmbientCapture.js";
-import { youtubeEducationStream } from "@/services/api/siatubeApi.js";
+import { youtubeEducationStream, discardDeniedPlaybackCache } from "@/services/api/siatubeApi.js";
 import {
   getAutoplayCandidateId,
   pushToAutoplayHistory,
@@ -385,7 +385,9 @@ function initializePlayer(sequence) {
       onError: (event) => {
         if (sequence !== requestSequence) return;
         console.warn("YouTube Education Player API error:", event.data);
-        error.value = kazuUserErrorMessage({code:"YT_"+String(event.data)}, "play");
+        const failure = {code:"YT_"+String(event.data)};
+        discardDeniedPlaybackCache(failure, props.videoId);
+        error.value = kazuUserErrorMessage(failure, "play");
       },
     },
   });

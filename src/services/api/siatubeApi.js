@@ -376,6 +376,23 @@ async function performGet(url, options, proxyUrl, proxyTransport) {
   return result;
 }
 
+// Invalidate only a denied video's cached playback data. Do not retry playback,
+// reset authorization, change transport, or modify provider restrictions.
+export function discardDeniedPlaybackCache(error, videoId) {
+  const code = String(error?.code || "").toUpperCase();
+  const denied = /^(?:MEMBERS_ONLY|PRIVATE|COPYRIGHT_REMOVED|ACCOUNT_TERMINATED|DELETED|UNAVAILABLE|YT_100|YT_101|YT_150|YT_152|YT_153)$/.test(code) || error?.unavailable === true;
+  if (!denied) return false;
+  let id = videoId;
+  if (!id) {
+    try {
+      id = /^\/api\/(?:stream\/(?:youtubeeducation\/)?|video\/)([A-Za-z0-9_-]{11})(?:\/|$)/.exec(new URL(error.url).pathname)?.[1];
+    } catch {}
+  }
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id || "")) return false;
+  clearStreamCache(id);
+  return true;
+}
+
 function finalizeRequestError(error, proxyUrl, proxyTransport) {
   const finalError = error instanceof SiaTubeApiError
     ? error
@@ -407,6 +424,7 @@ function finalizeRequestError(error, proxyUrl, proxyTransport) {
     clearApiResponseCache();
     streamCache.clear();
   }
+  discardDeniedPlaybackCache(finalError);
   // A generic access denial is not a challenge. Do not retry or switch routes.
   if (finalError.status === 401 || finalError.status === 403) {
     finalError.retryable = false;
