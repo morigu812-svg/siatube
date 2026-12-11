@@ -19,7 +19,7 @@
       <!-- コンテンツ -->
 
       <div class="settings-modal-content">
-        <section class="settings-section"><h3>エラー診断</h3><p style="font-size:.85rem;line-height:1.5">障害調査のため、匿名のエラー診断情報は初期設定で自動送信されます。チェック操作は不要です。検索語、動画ID、認証情報は送信しません。</p><label><input type="checkbox" :checked="!kazuDiagnosticsEnabled()" :disabled="!kazuDiagnosticsConfigured()" @change="kazuSetDiagnosticsEnabled(!$event.target.checked)" /> 匿名エラーログの自動送信を停止</label><small v-if="!kazuDiagnosticsConfigured()" style="display:block">受信APIの設定待ち</small><button type="button" class="proxy-default-button" @click="kazuTestDiagnostics">エラー通信のテスト</button><small style="display:block">GASから保存完了の応答が返るか確認します。</small></section>
+        <section v-if="!musicEdition" class="settings-section"><h3>エラー診断</h3><p style="font-size:.85rem;line-height:1.5">障害調査のため、匿名のエラー診断情報は初期設定で自動送信されます。チェック操作は不要です。検索語、動画ID、認証情報は送信しません。</p><label><input type="checkbox" :checked="!kazuDiagnosticsEnabled()" :disabled="!kazuDiagnosticsConfigured()" @change="kazuSetDiagnosticsEnabled(!$event.target.checked)" /> 匿名エラーログの自動送信を停止</label><small v-if="!kazuDiagnosticsConfigured()" style="display:block">受信APIの設定待ち</small><button type="button" class="proxy-default-button" @click="kazuTestDiagnostics">エラー通信のテスト</button><small style="display:block">GASから保存完了の応答が返るか確認します。</small></section>
 
 
         <!-- リクエストプロキシ -->
@@ -143,27 +143,57 @@
             />
             通常</label
           >
-          <label
-            ><input
-              type="radio"
-              name="kazu-default-playback"
-              :checked="defaultPlaybackMode === '2'"
-              @change="handlePlaybackModeChange('2')"
-            />
-            タイプ２(ストリームurl)</label
-          >
-          <label
-            ><input
-              type="radio"
-              name="kazu-default-playback"
-              :checked="defaultPlaybackMode === 'mp4'"
-              @change="handlePlaybackModeChange('mp4')"
-            />
-            MP4モード</label
-          >
+          <template v-if="musicEdition">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:8px 0">
+              <label style="margin:0;flex:1 1 auto;min-width:0">
+                <input type="radio" name="kazu-default-playback"
+                  :checked="defaultPlaybackMode === '2'" @change="handlePlaybackModeChange('2')" />
+                タイプ2
+              </label>
+              <select class="selector" aria-label="タイプ2優先画質"
+                style="width:auto;max-width:100%;min-width:0;flex:0 1 auto"
+                :value="preferredQuality" @change="handlePreferredQualityChange($event.target.value)">
+                <option v-for="q in preferredQualityOptions" :key="q" :value="q">{{ preferredQualityLabels[q] || q }}</option>
+              </select>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:8px 0">
+              <label style="margin:0;flex:1 1 auto;min-width:0">
+                <input type="radio" name="kazu-default-playback"
+                  :checked="defaultPlaybackMode === 'mp4'" @change="handlePlaybackModeChange('mp4')" />
+                MP4モード
+              </label>
+              <select class="selector" aria-label="MP4の画質"
+                style="width:auto;max-width:100%;min-width:0;flex:0 1 auto"
+                :value="mp4Quality" @change="handleMp4QualityChange($event.target.value)">
+                <option value="360p">360p（速度優先）</option>
+                <option value="720p">720p（画質優先）</option>
+                <option value="auto">自動（720p優先）</option>
+              </select>
+            </div>
+          </template>
+          <template v-else>
+            <label
+              ><input
+                type="radio"
+                name="kazu-default-playback"
+                :checked="defaultPlaybackMode === '2'"
+                @change="handlePlaybackModeChange('2')"
+              />
+              タイプ２(ストリームurl)</label
+            >
+            <label
+              ><input
+                type="radio"
+                name="kazu-default-playback"
+                :checked="defaultPlaybackMode === 'mp4'"
+                @change="handlePlaybackModeChange('mp4')"
+              />
+              MP4モード</label
+            >
+          </template>
         </section>
 
-        <section class="settings-section">
+        <section v-if="!musicEdition" class="settings-section">
           <h3>MP4モードの画質</h3>
           <label>
             画質:
@@ -189,7 +219,7 @@
         </section>
 
         <!-- 優先画質 -->
-        <section class="settings-section">
+        <section v-if="!musicEdition" class="settings-section">
           <h3>タイプ２優先画質</h3>
           <label>
             画質:
@@ -207,8 +237,8 @@
         </section>
 
         <!-- アンビエントライト -->
-        <section class="settings-section">
-          <h3><span v-if="musicEdition">アンビエントライト</span><button v-else type="button" @click="handleAmbientHeadingTap" style="appearance:none;border:0;background:transparent;padding:0;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation">アンビエントライト</button></h3>
+        <section v-if="!musicEdition" class="settings-section">
+          <h3><button type="button" @click="handleAmbientHeadingTap" style="appearance:none;border:0;background:transparent;padding:0;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation">アンビエントライト</button></h3>
           <label>
             <input
               type="checkbox"
