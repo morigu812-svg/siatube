@@ -89,6 +89,7 @@ import {
 } from "@/services/storage/settingsManager.js";
 import {
   configureYoutubeEducationEmbedUrl,
+  createInitialEducationCaptionReset,
   ensureYoutubeEducationPlayerApi,
   loadYoutubeEducationPlayerData,
 } from "@/utils/player/youtubeEducationPlayer.js";
@@ -356,12 +357,14 @@ function initializePlayer(sequence) {
   }
 
   destroyPlayer();
+  const resetInitialCaptions=createInitialEducationCaptionReset();
   player = new window.YT.Player(iframeRef.value, {
     events: {
       onReady: (event) => {
         if (sequence !== requestSequence) return;
         playerReady = true;
         iframeLoaded.value = true;
+        resetInitialCaptions(event.target);
         if (autoplayEnabled.value) scheduleAutoplayStart(sequence, event.target);
         else if (repeatEnabled.value) startPlayerPlayback(event.target);
       },
@@ -369,6 +372,7 @@ function initializePlayer(sequence) {
         if (sequence !== requestSequence) return;
         if ([0, 1, 2, 3, 5].includes(event.data)) iframeLoaded.value = true;
         if (event.data === 1) {
+          resetInitialCaptions(event.target,{firstPlaying:true});
           endedHandled = false;
           clearRepeatRestartTimers();
           clearAutoplayStartTimers();

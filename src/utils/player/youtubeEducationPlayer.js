@@ -78,6 +78,8 @@ function createYoutubeEducationParameters(
   params.set("controls", controls ? "1" : "0");
   params.set("playsinline", "1");
   params.set("autoplay", autoplay ? "1" : "0");
+  // Never inherit a provider URL that explicitly forces captions on.
+  params.set("cc_load_policy", "0");
   if (!params.has("widgetid")) params.set("widgetid", "1");
 
   if (
@@ -101,6 +103,30 @@ export function configureYoutubeEducationEmbedUrl(url, options = {}) {
   const parsed = new URL(url);
   parsed.search = createYoutubeEducationParameters(parsed.search, options).toString();
   return parsed.href;
+}
+
+// Some embedded players inherit the viewer's saved caption preference.
+// Only reset during initialization; later manual caption choices are untouched.
+export function createInitialEducationCaptionReset(){
+  let finished=false;
+  return function reset(player,{firstPlaying=false}={}){
+    if(finished||!player)return false;
+    let modules=[];
+    try{modules=player.getOptions?.()||[];}catch{}
+    const loaded=Array.isArray(modules)&&modules.includes("captions");
+    if(!loaded&&!firstPlaying)return false;
+    finished=true;
+    try{
+      if(typeof player.unloadModule==="function"){player.unloadModule("captions");return true;}
+    }catch{}
+    try{
+      const options=player.getOptions?.("captions")||[];
+      if(typeof player.setOption==="function"&&options.includes("track")){
+        player.setOption("captions","track",{});return true;
+      }
+    }catch{}
+    return false;
+  };
 }
 
 export function ensureYoutubeEducationPlayerApi(widgetApiSource) {

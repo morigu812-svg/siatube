@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   configureYoutubeEducationEmbedUrl,
+  createInitialEducationCaptionReset,
   createYoutubeEducationEmbedUrl,
   ensureYoutubeEducationPlayerApi,
   loadYoutubeEducationPlayerData,
@@ -97,4 +98,21 @@ test("補助設定を取得できなくても公式IFrame APIを読み込める"
   const api = await ensureYoutubeEducationPlayerApi();
   assert.equal(appendedScript.src, "https://www.youtube.com/iframe_api");
   assert.equal(api, window.YT);
+});
+
+test("normal playback never inherits a URL forcing captions on",()=>{
+ const url=new URL(configureYoutubeEducationEmbedUrl("https://www.youtubeeducation.com/embed/abcdefghijk?token=a%2Bb&cc_load_policy=1&cc_load_policy=1&cc_lang_pref=ja"));
+ assert.deepEqual(url.searchParams.getAll("cc_load_policy"),["0"]);
+ assert.equal(url.searchParams.get("token"),"a+b");
+ assert.equal(url.searchParams.get("cc_lang_pref"),"ja");
+ assert.equal(new URL(createYoutubeEducationEmbedUrl("abcdefghijk","cc_load_policy=1")).searchParams.get("cc_load_policy"),"0");
+});
+test("startup caption reset is one-shot and does not override later manual choices",()=>{
+ let calls=0,loaded=false;const player={getOptions:()=>loaded?["captions"]:[],unloadModule:name=>{assert.equal(name,"captions");calls++;}};
+ const reset=createInitialEducationCaptionReset();
+ assert.equal(reset(player),false);loaded=true;
+ assert.equal(reset(player,{firstPlaying:true}),true);
+ assert.equal(reset(player,{firstPlaying:true}),false);assert.equal(calls,1);
+ assert.equal(createInitialEducationCaptionReset()(player),true);assert.equal(calls,2);
+ assert.equal(createInitialEducationCaptionReset()({}, {firstPlaying:true}),false);
 });
