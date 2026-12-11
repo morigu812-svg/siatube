@@ -22,7 +22,7 @@ export function createOfflineSaveButton(h){
     render(){return h("div",{class:"offline-save"},[
       h("button",{type:"button",class:"offline-action",disabled:this.busy||this.running||this.denied,title:this.videoId?"保存可能な標準MP4を端末に保存":"保存が許可された動画ファイルを選択",onClick:this.choose},this.running?"保存処理中…":this.busy?"保存中…":this.videoId?"↓ オフライン用に保存":"＋ 動画ファイルを追加"),
       !this.videoId?h("input",{ref:"file",type:"file",accept:"video/mp4,video/webm,video/quicktime,video/ogg,.mp4,.m4v,.webm,.mov,.ogv",style:{display:"none"},onChange:this.importFile}):null,
-      this.message?h("small",{role:this.failed?"alert":"status",class:"offline-status"},this.message):null
+      (this.message||this.job?.error||this.job?.state==="done")?h("small",{role:this.failed||this.job?.error?"alert":"status",class:"offline-status"},this.message||this.job?.error||"端末に保存しました。ダウンロード一覧から再生できます。"):null
     ])}
   };
 }
