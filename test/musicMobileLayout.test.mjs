@@ -21,3 +21,14 @@ test("the same player key and stable host persist across music navigation",()=>{
  const full=view.render.call(vm);vm.section="history";vm.query="";vm.videoId="";vm.rows=[];const mini=view.render.call(vm);
  for(const n of [full,mini]){assert.equal(find(n,x=>x.type==="PLAYER").props.key,rows[0].id);assert.ok(find(n,x=>x.props?.key==="persistent-music-player"));}
 });
+
+test("phone stylesheet covers music displays while preserving desktop",()=>{
+ const v=createKazuMusicView(h,()=>{},()=>{},"PLAYER");
+ const vm={...v.data(),query:"Artist",section:"",videoId:"",rows};
+ for(const [k,get] of Object.entries(v.computed))Object.defineProperty(vm,k,{get:()=>get.call(vm)});
+ const tree=v.render.call(vm);
+ const styles=tree.children.find(n=>n?.type==="style").children;
+ for(const marker of ["--kazu-mobile-header:calc(108px","grid-template-columns:44px minmax(0,1fr) auto",".kazu-music-results .kazu-music-skeleton",".kazu-music-docked .kazu-music-watch-primary",".kazu-ai-playlist textarea",".kazu-bgm-controls",".settings-wrapper .settings-modal","env(safe-area-inset-bottom,0px)","@media (max-width:600px)","@media(max-width:350px)"])assert.ok(styles.includes(marker),marker);
+ const feed=tree.children.find(n=>n?.props?.class==="kazu-music-feed");
+ assert.ok(feed.children.some(n=>n?.props?.class==="kazu-mobile-page-title"));
+});
