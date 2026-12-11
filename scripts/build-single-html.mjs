@@ -29,6 +29,11 @@ await writeFile(new URL("siatube-full.html.txt", dist), html);
 const moduleStart=html.indexOf('<script type="module">');
 const split=moduleStart<0?html.length:moduleStart;
 const markup=html.slice(0,split)
+  // Music starts directly at the application; preserve the normal Tube splash.
+  .replace(/<style id="kazu-startup-style">[\s\S]*?<\/style>\s*/i, "")
+  .replace(/<div id="kazu-startup"[^>]*>[\s\S]*?<\/div>\s*<\/div>\s*(?=<script>)/i, "")
+  .replace(/<script>\s*\(function\(\)\{var splash=document\.getElementById\("kazu-startup"\);[\s\S]*?<\/script>\s*/i, "")
+  .replace(/<style>#kazu-startup\{display:none!important\}<\/style>\s*/i, "")
   .replace(/<html\b([^>]*)>/i,'<html$1 data-kazu-edition="music">')
   .replace(/<title>[\s\S]*?<\/title>/i,'<title>KazuMusic</title>')
   .replace(/Kazu Tube for LINK BASE/g,'KazuMusic')
