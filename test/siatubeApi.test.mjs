@@ -652,7 +652,42 @@ test("final JSONP load errors report the JSONP proxy transport", async (t) => {
   );
 });
 
-test("KazuMusic discards transient response caches on HTTP denial without automatic retry", async (t) => {
+test("KazuMusic discards transient response caches on HTTP 401 without automatic retry", async (t) => {
+  clearStreamCache();
+  clearApiResponseCache();
+  const originalFetch = globalThis.fetch;
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { documentElement: { getAttribute: (name) => name === "data-kazu-edition" ? "music" : null } },
+  });
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 3) return jsonResponse({error: "Unauthorized", code: "UNAUTHORIZED"}, {status:401});
+    return jsonResponse({items: [], streams: {muxed: []}});
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalDocument) Object.defineProperty(globalThis, "document", originalDocument);
+    else delete globalThis.document;
+    clearStreamCache();
+    clearApiResponseCache();
+  });
+  await suggest("cache-probe");
+  await stream("dQw4w9WgXcQ");
+  await suggest("cache-probe");
+  await stream("dQw4w9WgXcQ");
+  assert.equal(calls, 2);
+  await assert.rejects(suggest("denial-probe"), (error) => error.status === 401 && error.retryable === false);
+  assert.equal(calls, 3, "A denied request must not automatically retry");
+  // Separate user-initiated operations use fresh successful-response data.
+  await suggest("cache-probe");
+  await stream("dQw4w9WgXcQ");
+  assert.equal(calls, 5);
+});
+
+test("KazuMusic discards transient response caches on HTTP 403 without automatic retry", async (t) => {
   clearStreamCache();
   clearApiResponseCache();
   const originalFetch = globalThis.fetch;
@@ -695,6 +730,115 @@ test("KazuMusic clears response caches on final 429 and preserves Retry-After", 
   Object.defineProperty(globalThis, "document", {
     configurable: true,
     value: { documentElement: { getAttribute: (name) => name === "data-kazu-edition" ? "music" : null } },
+  });
+  const calls = [];
+  globalThis.fetch = async () => {
+    calls.push(Date.now());
+    if (calls.length === 3) return new Response(JSON.stringify({error: "Rate limited", code: "RATE_LIMITED"}), {
+      status: 429,
+      headers: {"content-type": "application/json", "Retry-After": "1"},
+    });
+    return jsonResponse({items: [], streams: {muxed: []}});
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalDocument) Object.defineProperty(globalThis, "document", originalDocument);
+    else delete globalThis.document;
+    clearStreamCache();
+    clearApiResponseCache();
+  });
+  await suggest("rate-cache-probe");
+  await stream("dQw4w9WgXcQ");
+  await suggest("rate-cache-probe");
+  await stream("dQw4w9WgXcQ");
+  assert.equal(calls.length, 2);
+  await assert.rejects(suggest("rate-denial-probe", {retries:0}), (error) => error.status === 429);
+  assert.equal(calls.length, 3, "Cache cleanup must not send a request");
+  // A subsequent separate operation still observes the server's cooldown.
+  await suggest("rate-cache-probe");
+  await stream("dQw4w9WgXcQ");
+  assert.equal(calls.length, 5);
+  assert.ok(calls[3] - calls[2] >= 1000, "Retry-After must survive cache cleanup");
+});
+
+test("KazuTube discards transient response caches on HTTP 401 without automatic retry", async (t) => {
+  clearStreamCache();
+  clearApiResponseCache();
+  const originalFetch = globalThis.fetch;
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { documentElement: { getAttribute: (name) => null } },
+  });
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 3) return jsonResponse({error: "Unauthorized", code: "UNAUTHORIZED"}, {status:401});
+    return jsonResponse({items: [], streams: {muxed: []}});
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalDocument) Object.defineProperty(globalThis, "document", originalDocument);
+    else delete globalThis.document;
+    clearStreamCache();
+    clearApiResponseCache();
+  });
+  await suggest("cache-probe");
+  await stream("dQw4w9WgXcQ");
+  await suggest("cache-probe");
+  await stream("dQw4w9WgXcQ");
+  assert.equal(calls, 2);
+  await assert.rejects(suggest("denial-probe"), (error) => error.status === 401 && error.retryable === false);
+  assert.equal(calls, 3, "A denied request must not automatically retry");
+  // Separate user-initiated operations use fresh successful-response data.
+  await suggest("cache-probe");
+  await stream("dQw4w9WgXcQ");
+  assert.equal(calls, 5);
+});
+
+test("KazuTube discards transient response caches on HTTP 403 without automatic retry", async (t) => {
+  clearStreamCache();
+  clearApiResponseCache();
+  const originalFetch = globalThis.fetch;
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { documentElement: { getAttribute: (name) => null } },
+  });
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 3) return jsonResponse({error: "Forbidden", code: "FORBIDDEN"}, {status:403});
+    return jsonResponse({items: [], streams: {muxed: []}});
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalDocument) Object.defineProperty(globalThis, "document", originalDocument);
+    else delete globalThis.document;
+    clearStreamCache();
+    clearApiResponseCache();
+  });
+  await suggest("cache-probe");
+  await stream("dQw4w9WgXcQ");
+  await suggest("cache-probe");
+  await stream("dQw4w9WgXcQ");
+  assert.equal(calls, 2);
+  await assert.rejects(suggest("denial-probe"), (error) => error.status === 403 && error.retryable === false);
+  assert.equal(calls, 3, "A denied request must not automatically retry");
+  // Separate user-initiated operations use fresh successful-response data.
+  await suggest("cache-probe");
+  await stream("dQw4w9WgXcQ");
+  assert.equal(calls, 5);
+});
+
+test("KazuTube clears response caches on final 429 and preserves Retry-After", async (t) => {
+  clearStreamCache();
+  clearApiResponseCache();
+  const originalFetch = globalThis.fetch;
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { documentElement: { getAttribute: (name) => null } },
   });
   const calls = [];
   globalThis.fetch = async () => {

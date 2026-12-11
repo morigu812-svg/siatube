@@ -391,20 +391,17 @@ function finalizeRequestError(error, proxyUrl, proxyTransport) {
   if (kazuIsRateLimited(finalError)) {
     // Discard local response caches only after the rate-limit error is final.
     // Preserve Retry-After, the shared cooldown, and the existing retry budget.
-    if (globalThis.document?.documentElement?.getAttribute?.("data-kazu-edition") === "music") {
-      clearApiResponseCache();
-      streamCache.clear();
-    }
+    clearApiResponseCache();
+    streamCache.clear();
     finalError.status=429;
     finalError.code="RATE_LIMITED";
     finalError.connectionFailure=false;
     finalError.message=kazuRateMessage(Math.ceil(kazuApiTraffic.remaining()/1000));
     return kazuReportApiError(finalError, proxyUrl, proxyTransport);
   }
-  // Discard only KazuMusic's transient successful-response caches on denial.
+  // Discard transient successful-response caches in both editions on denial.
   // Keep authorization, cooldowns, user storage, and the existing no-retry rule intact.
-  if (globalThis.document?.documentElement?.getAttribute?.("data-kazu-edition") === "music" &&
-      !/CHALLENGE|VERIFY|POW_FAILED/i.test(String(finalError.code || "")) &&
+  if (!/CHALLENGE|VERIFY|POW_FAILED/i.test(String(finalError.code || "")) &&
       ([401,403].includes(Number(finalError.status)) ||
        /UNAUTHORIZED|FORBIDDEN|DENIED/i.test(String(finalError.code || "")))) {
     clearApiResponseCache();
