@@ -357,7 +357,6 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
       const mobileNav=h("nav",{class:"kazu-music-mobile-nav","aria-label":"モバイルナビゲーション"},[
         nav("home","ホーム",!this.query&&!this.section&&!selected,()=>this.navigate()),
         nav("popular","人気",this.query==="人気"&&!selected,()=>this.navigate("人気")),
-        nav("search","検索",!!this.query&&this.query!=="人気"&&!selected,()=>this.focusSearch()),
         nav("music","BGM",this.section==="bgm",()=>this.navigate("","bgm")),
         nav("history","履歴",this.section==="history"&&!selected,()=>this.navigate("","history"))]);
       const listClass=this.isResults?"kazu-music-results":"kazu-music-grid";
