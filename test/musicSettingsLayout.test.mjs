@@ -13,3 +13,14 @@ test("Music settings puts both quality selectors in the playback section only", 
   }
   assert.match(vue, /<!-- アンビエントライト -->\s*<section v-if="!musicEdition"/);
 });
+
+test("Music settings has readable responsive rows without changing option handlers",()=>{
+ const view=readFileSync(new URL("../src/views/SettingsView.vue",import.meta.url),"utf8");
+ const mode=readFileSync(new URL("../src/services/media/musicMode.js",import.meta.url),"utf8");
+ assert.equal((view.match(/class="kazu-settings-mode-row"/g)||[]).length,2);
+ assert.match(view,/class="kazu-settings-heading"/);
+ assert.match(mode,/KAZU_MUSIC_SETTINGS_CSS/);
+ assert.match(mode,/min-height:44px/);
+ assert.match(mode,/@media\(max-width:430px\)/);
+ assert.match(mode,/settings-modal-footer\{display:none\}/);
+});

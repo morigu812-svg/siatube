@@ -5,7 +5,11 @@
     <div class="settings-modal" @click.stop>
       <!-- ヘッダー -->
       <div class="settings-modal-header">
-        <h2>設定</h2>
+        <div v-if="musicEdition" class="kazu-settings-heading">
+          <h2>設定</h2>
+          <small>再生・表示・通信の設定</small>
+        </div>
+        <h2 v-else>設定</h2>
         <button
           type="button"
           class="close-button"
@@ -150,7 +154,7 @@
             通常</label
           >
           <template v-if="musicEdition">
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:8px 0">
+            <div class="kazu-settings-mode-row">
               <label style="margin:0;flex:1 1 auto;min-width:0">
                 <input type="radio" name="kazu-default-playback"
                   :checked="defaultPlaybackMode === '2'" @change="handlePlaybackModeChange('2')" />
@@ -162,7 +166,7 @@
                 <option v-for="q in preferredQualityOptions" :key="q" :value="q">{{ preferredQualityLabels[q] || q }}</option>
               </select>
             </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:8px 0">
+            <div class="kazu-settings-mode-row">
               <label style="margin:0;flex:1 1 auto;min-width:0">
                 <input type="radio" name="kazu-default-playback"
                   :checked="defaultPlaybackMode === 'mp4'" @change="handlePlaybackModeChange('mp4')" />
