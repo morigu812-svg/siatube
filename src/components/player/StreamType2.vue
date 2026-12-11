@@ -278,7 +278,7 @@ const props = defineProps({
   videoTitle: { type: String, default: "" },
   videoArtist: { type: String, default: "" },
   videoThumbnail: { type: String, default: "" },
-  shortsPrefetch: { type: Function, default: null },
+  sequencePlayback: { type: Boolean, default: false }, shortsPrefetch: { type: Function, default: null },
 });
 const { updateMetadata } = useMediaSessionMetadata(() => ({
   videoId: props.videoId,
@@ -361,7 +361,7 @@ const INITIAL_PLAYBACK_RECOVERY_DELAY_MS = 15_000;
 let initialPlaybackRecoveryTimer = null;
 let initialPlaybackRecovery = null;
 const repeatEnabled = ref(false);
-const autoplayEnabled = ref(loadAutoplay());
+const autoplayEnabled = ref(props.sequencePlayback || loadAutoplay());
 const requestState = ref({ phase: "idle", waitUntil: 0 });
 const loading = computed(() => ["cooldown", "requesting", "preparing"].includes(requestState.value.phase));
 const playerReady = ref(false);
@@ -552,6 +552,7 @@ function getAutoplayCandidateId() {
 }
 
 function handleAutoplaySettingChange(event) {
+  if (props.sequencePlayback) return;
   const enabled = event?.detail?.enabled;
   const nextEnabled = typeof enabled === 'boolean' ? enabled : loadAutoplay();
   if (nextEnabled && repeatEnabled.value) repeatEnabled.value = false;
@@ -1035,7 +1036,7 @@ watch(repeatEnabled, (newVal) => {
 
 // persist autoplay setting across videos
 watch(autoplayEnabled, (val) => {
-  try { saveAutoplay(!!val); } catch (e) {}
+  try { if (!props.sequencePlayback) saveAutoplay(!!val); } catch (e) {}
 });
 
 function checkPlayback(event) {

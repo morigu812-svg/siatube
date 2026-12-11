@@ -98,7 +98,7 @@ const props = defineProps({
   videoId: { type: String, required: true },
   videoTitle: { type: String, default: "" },
   shortsMode: { type: Boolean, default: false },
-  shortsPrefetch: { type: Function, default: null },
+  sequencePlayback: { type: Boolean, default: false }, shortsPrefetch: { type: Function, default: null },
 });
 const emit = defineEmits([
   "ended",
@@ -114,7 +114,7 @@ const iframeLoaded = ref(false);
 const iframeRef = ref(null);
 const playerHostRef = ref(null);
 const iframeRenderKey = ref(0);
-const autoplayEnabled = ref(loadAutoplay());
+const autoplayEnabled = ref(props.sequencePlayback || loadAutoplay());
 const { enabled: ambientLightEnabled, setEnabled: setAmbientLightEnabled } = useAmbientLight();
 // Screen-sharing permission is deliberately requested afresh for each session.
 const captureEnabled = ref(false);
@@ -453,6 +453,7 @@ function reloadStream() {
 }
 
 function handleAutoplaySettingChange(event) {
+  if (props.sequencePlayback) return;
   const enabled = event?.detail?.enabled;
   const nextEnabled = typeof enabled === "boolean" ? enabled : loadAutoplay();
   if (nextEnabled && repeatEnabled.value) repeatEnabled.value = false;
@@ -498,7 +499,7 @@ watch(repeatEnabled, (enabled) => {
 });
 
 watch(autoplayEnabled, (enabled) => {
-  saveAutoplay(enabled);
+  if (!props.sequencePlayback) saveAutoplay(enabled);
   if (enabled && playerReady && player) {
     scheduleAutoplayStart(requestSequence, player);
   } else if (!enabled) {

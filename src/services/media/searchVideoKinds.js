@@ -40,11 +40,22 @@ export function mergeSearchRows(previous,incoming){
   for(const row of incoming){const key=row.type+":"+row.id+":"+(row.playlistId||"");if(!seen.has(key)){seen.add(key);result.push(row)}}
   return result;
 }
-export function createKazuSearchOptions(search,normalize,decorate=rows=>rows){
+export function orderedShortSearchQueue(rows){
+  const seen=new Set(),queue=[];
+  for(const row of rows||[]){
+    const id=String(row?.videoId||row?.id||"");
+    if(row?.type!=="short"||!/^[A-Za-z0-9_-]{11}$/.test(id)||seen.has(id))continue;
+    seen.add(id);
+    queue.push({id,title:String(row.title||"ショート"),channel:String(row.channel||"")});
+  }
+  return queue;
+}
+export function createKazuSearchOptions(search,normalize,decorate=rows=>rows,readPlaybackMode=()=>"1"){
   return {
     name:"SearchView",props:{query:{type:String,default:""}},
-    data(){return {searchKind:"long",videos:[],otherResults:[],loading:false,error:null,lastQuery:"",retrying:false,loadingMore:false,continuationToken:null,loadMoreError:null,searchSequence:0,searchController:null,usedTokens:new Set()}},
+    data(){return {searchKind:"long",videos:[],otherResults:[],loading:false,error:null,lastQuery:"",retrying:false,loadingMore:false,continuationToken:null,loadMoreError:null,searchSequence:0,searchController:null,usedTokens:new Set(),shortSequence:[],shortSequenceIndex:0,shortSequenceRun:0,shortSequenceMode:"1"}},
     watch:{query:{immediate:true,handler(query){
+      this.stopShortSequence();
       document.title=query?query+" - 検索":"検索結果";
       this.lastQuery=String(query||"").trim();
       if(this.lastQuery){void this.fetchSearchResults(this.lastQuery);return}
@@ -54,13 +65,35 @@ export function createKazuSearchOptions(search,normalize,decorate=rows=>rows){
     }}},
     beforeUnmount(){this.searchSequence++;this.searchController?.abort();this.searchController=null},
     methods:{
+      startShortSequence(){
+        if(this.searchKind!=="short"||this.loading||this.error)return;
+        const queue=orderedShortSearchQueue(this.videos);
+        if(!queue.length)return;
+        this.shortSequenceRun++;
+        this.shortSequence=queue;
+        this.shortSequenceIndex=0;
+        const mode=String(readPlaybackMode());
+        this.shortSequenceMode=["1","2","mp4"].includes(mode)?mode:"1";
+      },
+      stopShortSequence(){
+        this.shortSequenceRun++;
+        this.shortSequence=[];
+        this.shortSequenceIndex=0;
+      },
+      moveShortSequence(run,index,target){
+        if(run!==this.shortSequenceRun||index!==this.shortSequenceIndex||!this.shortSequence.length)return;
+        if(!Number.isInteger(target)||target<0||target>this.shortSequence.length)return;
+        this.shortSequenceIndex=target;
+      },
       setSearchKind(kind){
         if(!["long","short"].includes(kind)||kind===this.searchKind)return;
+        this.stopShortSequence();
         this.searchKind=kind;
         if(this.lastQuery){this.retrying=false;void this.fetchSearchResults(this.lastQuery)}
       },
       async fetchSearchResults(query,{append=false,token=null}={}){
         if(!query||(append&&(this.loadingMore||this.loading)))return;
+        if(!append)this.stopShortSequence();
         const sequence=append?this.searchSequence:++this.searchSequence,kind=this.searchKind;
         this.searchController?.abort();
         const controller=new AbortController();this.searchController=controller;
@@ -97,4 +130,47 @@ export function createKazuSearchOptions(search,normalize,decorate=rows=>rows){
       retry(){if(this.lastQuery){this.retrying=true;return this.fetchSearchResults(this.lastQuery)}}
     }
   };
+}
+
+function renderShortSearchSequence(h,StreamPlayer,vm){
+  if(vm.searchKind!=="short"||vm.loading||vm.error||!vm.videos.length)return null;
+  const btn=(text,action,disabled=false,primary=false)=>h("button",{type:"button",class:"search-kind-button",disabled,onClick:action,style:primary?{fontWeight:"700",background:"var(--accent-color)",color:"var(--on-accent)",borderColor:"transparent"}:undefined},text);
+  const run=vm.shortSequenceRun,index=vm.shortSequenceIndex,items=vm.shortSequence,item=items[index];
+  return h("section",{class:"kazu-short-search-sequence",style:"padding:8px 10px 12px;min-width:0;"},[
+    h("div",{style:"display:flex;flex-wrap:wrap;gap:8px;align-items:center;"},[
+      btn("▶ 順番に再生する",()=>vm.startShortSequence(),false,true),
+      items.length?btn("終了",()=>vm.stopShortSequence()):null,
+      items.length?h("span",{role:"status","aria-live":"polite",style:"font-size:.9rem;color:var(--text-secondary)"},item?(index+1)+" / "+items.length+" 本目":"すべて再生しました（"+items.length+"本）"):null
+    ]),
+    item?h("div",{style:"margin:12px auto 0;max-width:760px;width:100%;min-width:0;"},[
+      h("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"},[
+        h("strong",{style:"color:var(--text-primary);overflow-wrap:anywhere;min-width:0;"},item.title),
+        h("div",{style:"display:flex;gap:8px;flex-wrap:wrap;"},[
+          btn("前へ",()=>vm.moveShortSequence(run,index,index-1),index===0),
+          btn("次へ",()=>vm.moveShortSequence(run,index,index+1),index>=items.length-1)
+        ])
+      ]),
+      h(StreamPlayer,{key:"short-sequence:"+run+":"+index,videoId:item.id,videoTitle:item.title,videoArtist:item.channel,streamType:vm.shortSequenceMode,sequencePlayback:true,onEnded:()=>vm.moveShortSequence(run,index,index+1)})
+    ]):null
+  ]);
+}
+
+export function renderKazuFilteredSearch(h,VideoList,Skeleton,vm,StreamPlayer){
+  const label=vm.searchKind==="short"?"ショート":"ロング";
+  const tab=(kind,text)=>h("button",{type:"button",class:["search-kind-button",{active:vm.searchKind===kind}],"aria-pressed":vm.searchKind===kind,onClick:()=>vm.setSearchKind(kind)},text);
+  const skeleton=(count,heading,label)=>h(Skeleton,{variant:"grid",count,heading,label});
+  return h("div",{class:"search-results-page"},[
+    h("div",{class:"search-kind-tabs",role:"group","aria-label":"動画の種類"},[tab("long","ロング"),tab("short","ショート")]),
+    renderShortSearchSequence(h,StreamPlayer,vm),
+    vm.loading||vm.retrying?skeleton(6,true,"検索結果を読み込んでいます"):null,
+    vm.error?h("div",{class:"error"},[vm.error,h("button",{class:"retry-btn",type:"button",disabled:vm.retrying,onClick:vm.retry},vm.retrying?"再読み込み中…":"再試行")]):null,
+    !vm.loading&&!vm.error&&vm.videos.length?h(VideoList,{key:vm.searchSequence,videos:vm.videos,title:label+"の検索結果: "+vm.query,sequentialThumbnails:true}):null,
+    !vm.loading&&!vm.loadingMore&&!vm.error&&!vm.videos.length?h("div",{class:"no-results"},label+"動画が見つかりませんでした。"):null,
+    !vm.loading&&!vm.error&&vm.searchKind==="long"&&vm.otherResults.length?h(VideoList,{key:"other-"+vm.searchSequence,videos:vm.otherResults,title:"チャンネル・再生リスト",sequentialThumbnails:true}):null,
+    vm.loadingMore&&!vm.loading&&!vm.error?skeleton(3,false,"検索結果をさらに読み込んでいます"):null,
+    !vm.loading&&!vm.error&&(vm.continuationToken||vm.loadMoreError)?h("div",{class:"load-more-row"},[
+      h("div",null,[vm.continuationToken?h("button",{type:"button",class:"retry-btn",disabled:vm.loadingMore,onClick:vm.loadMore},vm.loadingMore?"さらに読み込み中…":"検索結果をさらに表示"):null,
+      vm.loadMoreError?h("p",{class:"error"},vm.loadMoreError):null])
+    ]):null
+  ]);
 }

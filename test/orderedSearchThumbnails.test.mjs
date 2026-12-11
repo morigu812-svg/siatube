@@ -87,6 +87,8 @@ test("ordered search image loading starts after paint and continues through fail
   const stateCode = source.slice(i,j).replace(/(?:  )?methods:\s*\{\s*$/, "");
   assert.equal(verify(stateCode, source.slice(j,end), assert.ok), 15);
   const search = readFileSync(new URL("../src/views/SearchView.vue", import.meta.url), "utf8");
-  assert.match(search, /:key="searchSequence"/);
-  assert.match(search, /sequential-thumbnails/);
+  assert.match(search, /renderKazuFilteredSearch/);
+  const render = readFileSync(new URL("../src/services/media/searchVideoKinds.js", import.meta.url), "utf8");
+  assert.match(render, /key:vm\.searchSequence,videos:vm\.videos/);
+  assert.match(render, /sequentialThumbnails:true/);
 });
