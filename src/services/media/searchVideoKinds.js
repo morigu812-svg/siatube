@@ -1,3 +1,4 @@
+import { kazuUserErrorMessage } from "../diagnostics/userErrorMessage.js";
 import { rankShorts } from "./shortsFeed.js";
 // Keep the existing search API and classify only on explicit Shorts metadata.
 export function searchQueryForKind(keyword,kind){
@@ -84,7 +85,7 @@ export function createKazuSearchOptions(search,normalize,decorate=rows=>rows){
           }
         }catch(error){
           if(!current()||error?.name==="AbortError")return;
-          const message=(error?.connectionFailure||[401,403,429].includes(error?.status))?error.message:(append?"検索結果の追加取得に失敗しました":"検索APIの取得に失敗しました");
+          const message=kazuUserErrorMessage(error,"search");
           if(append||this.videos.length||this.otherResults.length)this.loadMoreError=message;
           else this.error=message;
         }finally{

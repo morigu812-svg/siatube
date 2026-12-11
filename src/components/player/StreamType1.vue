@@ -65,6 +65,7 @@
 </template>
 
 <script setup>
+import { kazuUserErrorMessage } from "@/services/diagnostics/userErrorMessage.js";
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import PlayerSettings from "@/components/player/PlayerSettings.vue";
 import PlayerLoading from "@/components/player/PlayerLoading.vue";
@@ -378,7 +379,9 @@ function initializePlayer(sequence) {
         if (event.data === 0) handlePlayerEnded();
       },
       onError: (event) => {
+        if (sequence !== requestSequence) return;
         console.warn("YouTube Education Player API error:", event.data);
+        error.value = kazuUserErrorMessage({code:"YT_"+String(event.data)}, "play");
       },
     },
   });
@@ -433,14 +436,7 @@ async function fetchStream(id, forceRefresh = false) {
     }
   } catch (streamError) {
     if (sequence !== requestSequence) return;
-    if (streamError?.connectionFailure) {
-      error.value = streamError.message;
-    } else if (streamError?.name === "AbortError") {
-      error.value = "ストリームURLの取得に失敗しました (タイムアウト)";
-    } else {
-      error.value = streamError?.message ||
-        "ストリームURLの取得に失敗しました (fetch error)";
-    }
+    error.value = kazuUserErrorMessage(streamError, "play");
   } finally {
     if (sequence === requestSequence) loading.value = false;
   }

@@ -1,3 +1,4 @@
+import { kazuUserErrorMessage } from "../../services/diagnostics/userErrorMessage.js";
 export function createMp4PlaybackSession({
   fetchStream, selectCandidates, onChange = () => {}, onFailure = () => {}, now = Date.now,
   makeController = () => new AbortController(),
@@ -53,12 +54,11 @@ export function createMp4PlaybackSession({
         if (seen.has(key)) return false;
         seen.add(key);return true;
       }).map(item => ({url:item.url,audioUrl:item.audioUrl || ""}));
-      if (!ctx.urls.length) { fail(quality === "auto" ? "720pの映像・音声、または音声付き360p MP4が提供されていません。" : quality === "720p" ? "720pの音声付きMP4、または同期再生に必要な映像・音声が提供されていません。設定で画質を変更してください。" : "360pの音声付きMP4が提供されていません。設定で画質を変更してください。", "UNAVAILABLE"); return; }
+      if (!ctx.urls.length) { fail(quality === "auto" ? "この動画には対応するMP4が提供されていません。別の曲を選んでください。" : quality === "720p" ? "720pの音声付きMP4、または同期再生に必要な映像・音声が提供されていません。設定で画質を変更してください。" : "360pの音声付きMP4が提供されていません。設定で画質を変更してください。", "UNAVAILABLE"); return; }
       choose(0);
     } catch (error) {
       if (active !== ctx) return;
-      fail(error?.code === "TIMEOUT" ? "動画情報の取得がタイムアウトしました。再取得してください。"
-        : error?.message || "動画情報を取得できませんでした。", error?.code === "TIMEOUT" ? "TIMEOUT" : "API_ERROR");
+      fail(kazuUserErrorMessage(error,"play"), error?.code === "TIMEOUT" ? "TIMEOUT" : "API_ERROR");
     }
   }
   function tryNext(message) {
@@ -86,7 +86,7 @@ export function createMp4PlaybackSession({
     if (!active || !state.src || key !== state.key) return;
     const t = now();
     if (percent !== null && (state.percent === null || percent > state.percent)) active.lastProgress = t;
-    if (type === "error" || type === "media-network" || type === "media-decode" || type === "media-unsupported") { const message = type === "media-network" ? "MP4の通信が中断されました。再取得してください。" : type === "media-decode" ? "MP4のデコードに失敗しました。" : type === "media-unsupported" ? "この端末でMP4の形式を再生できません。" : "MP4を再生できませんでした。再取得してください。"; tryNext(message); return; }
+    if (type === "error" || type === "media-network" || type === "media-decode" || type === "media-unsupported") { const message = type === "media-network" ? "MP4の通信が中断されました。再取得してください。" : type === "media-decode" ? "この動画の映像や音声を読み取れません。再取得するか、設定で対応する画質に変更してください。" : type === "media-unsupported" ? "この端末は現在の動画形式に対応していません。設定で対応する画質を選択するか、別の曲を選んでください。" : "MP4を再生できませんでした。再取得してください。"; tryNext(message); return; }
     if (type === "progress" || type === "metadata") active.lastProgress = t;
     if (type === "manual") { set({phase:"manual", percent}); return; }
     if (type === "play") {

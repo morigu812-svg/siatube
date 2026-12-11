@@ -462,7 +462,7 @@
       <Comment :videoId="videoId" :commentToken="video?.Commenttoken || null" />
       </template>
       <div v-else class="loading-video-details" role="status">
-        <span>{{ error ? '動画の詳細情報を取得できませんでした。' : 'タイトル・関連動画を別途取得中…' }}</span>
+        <span>{{ error ? '動画の詳細情報を取得できませんでした。下のボタンで再取得してください。' : 'タイトル・関連動画を別途取得中…' }}</span>
         <button v-if="error" class="reload-btn" type="button" @click="reloadVideo">詳細情報を再取得</button>
       </div>
     </div>
@@ -538,6 +538,7 @@
 
 
 <script>
+import { kazuUserErrorMessage } from "@/services/diagnostics/userErrorMessage.js";
 import { video as fetchVideo } from "@/services/api/siatubeApi.js";
 import { kazuVideoWebpSource, kazuNativeWebpUrl } from "@/services/media/thumbnailQuality.js";
 import { addVideoToHistory } from "@/services/storage/historyManager.js";
@@ -1041,7 +1042,7 @@ export default {
           !Array.isArray(data["Related-videos"].relatedVideos) ||
           data["Related-videos"].relatedVideos.length === 0
         ) {
-          this.error = "関連動画が見つかりませんでした。";
+          this.error = "関連動画が見つかりませんでした。再生はそのまま続けられます。別の曲は検索してください。";
         }
         // Reset popup state when new video loads
         this.showCollaboratorsPopup = false;
@@ -1051,10 +1052,7 @@ export default {
         console.error("fetchVideoData error:", err);
         this.video = null;
         // エラーメッセージは既存の UI 用文字列を使う
-        this.error =
-          err && err.message && err.message !== ""
-            ? err.message
-            : "動画情報を取得できませんでした。";
+        this.error = kazuUserErrorMessage(err, "video");
       }
     },
     reloadVideo() {

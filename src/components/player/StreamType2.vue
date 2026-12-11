@@ -224,6 +224,7 @@
 </template>
 
 <script setup>
+import { kazuUserErrorMessage } from "@/services/diagnostics/userErrorMessage.js";
 import { computed, ref, watch, onMounted, nextTick, onBeforeUnmount } from "vue";
 import Type2PlayerControls from "@/components/player/Type2PlayerControls.vue";
 import ExternalHlsPlayer from "@/components/player/ExternalHlsPlayer.vue";
@@ -1422,13 +1423,9 @@ function handleStreamRequestError(err) {
     errorCode.value = err.code || "";
     const expiresAt = Date.parse(err.payload?.expiresAt || "");
     errorExpiresAt.value = Number.isFinite(expiresAt) ? expiresAt : 0;
-    error.value = err.payload?.message || err.message;
-  } else if (err?.connectionFailure) {
-    error.value = err.message;
-  } else if (err && err.name === 'AbortError') {
-    error.value = "ストリームURLの取得に失敗しました (タイムアウト)";
+    error.value = kazuUserErrorMessage(err, "play");
   } else {
-    error.value = err?.message || "ストリームURLの取得に失敗しました (fetch error)";
+    error.value = kazuUserErrorMessage(err, "play");
   }
   sources.value = {};
   availableQualities.value = [];

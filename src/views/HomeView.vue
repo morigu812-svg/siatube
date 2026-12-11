@@ -37,6 +37,7 @@
 </template>
 
 <script>
+import { kazuUserErrorMessage } from "@/services/diagnostics/userErrorMessage.js";
 import VideoList from "@/components/video/VideoList.vue";
 import { APP_VERSION } from "@/config/version.js";
 import { loadSharedTrendData } from "@/services/media/sharedTrendData.js";
@@ -82,7 +83,7 @@ export default {
       try {
         this.trend = await loadSharedTrendData();
       } catch (e) {
-        this.error = e?.message || "データ取得失敗";
+        this.error = kazuUserErrorMessage(e, "home");
       } finally {
         this.loading = false;
       }

@@ -92,6 +92,7 @@
 </template>
 
 <script setup>
+import { kazuUserErrorMessage } from "@/services/diagnostics/userErrorMessage.js";
 import { ref, watch } from "vue";
 import { stream as fetchSiaTubeStream } from "@/services/api/siatubeApi.js";
 import {
@@ -156,9 +157,7 @@ async function fetchStream(forceRefresh = false) {
     streamData.value = data;
   } catch (e) {
     if (sequence !== requestSequence || id !== props.videoId) return;
-    error.value = e?.connectionFailure
-      ? e.message
-      : "ストリームの取得に失敗しました（fetch error）";
+    error.value = kazuUserErrorMessage(e, "play");
     streamData.value = null;
     muxed360pList.value = [];
     audioOnlyList.value = [];
