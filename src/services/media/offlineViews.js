@@ -1,23 +1,62 @@
 import {saveLocalOfflineVideo,listLocalOfflineVideos,readLocalOfflineVideo,deleteLocalOfflineVideo} from "../storage/offlineVideos.js";
+import {kazuOfflineQueue,offlineDownloadActive} from "./offlineDownloadQueue.js";
 export function createOfflineSaveButton(h){
-  return {name:"OfflineSaveButton",props:{videoId:{type:String,default:""},title:{type:String,default:""},author:{type:String,default:""}},
-    data(){return{busy:false,message:"",failed:false,selectedMetadata:null,disposed:false}},
-    beforeUnmount(){this.disposed=true},
+  return {name:"OfflineSaveButton",props:{videoId:{type:String,default:""},title:{type:String,default:""},author:{type:String,default:""},denied:{type:Boolean,default:false}},
+    data(){return{jobs:[],busy:false,message:"",failed:false,disposed:false,stopQueue:null}},
+    mounted(){this.stopQueue=kazuOfflineQueue.subscribe(rows=>{this.jobs=rows})},
+    beforeUnmount(){this.disposed=true;this.stopQueue?.()},
+    computed:{job(){return this.jobs.find(job=>job.id===this.videoId)},running(){return offlineDownloadActive(this.job)}},
     methods:{
-      choose(){if(this.busy)return;this.message="";this.failed=false;this.selectedMetadata={videoId:this.videoId,title:this.title,author:this.author};this.$refs.file?.click()},
+      choose(){if(this.busy||this.running)return;this.message="";this.failed=false;
+        if(!this.videoId){this.$refs.file?.click();return}
+        try{kazuOfflineQueue.enqueue({videoId:this.videoId,title:this.title,author:this.author,denied:this.denied})}catch(error){this.failed=true;this.message=error.message}
+      },
       async importFile(event){
         const file=event.target.files?.[0];event.target.value="";if(!file||this.busy)return;
         this.busy=true;this.failed=false;this.message="端末に保存中…";
-        try{await saveLocalOfflineVideo(file,this.selectedMetadata||{});if(!this.disposed)this.message="保存しました。ダウンロードから再生できます。"}
+        try{await saveLocalOfflineVideo(file);if(!this.disposed)this.message="保存しました。ダウンロードから再生できます。"}
         catch(error){if(!this.disposed){this.failed=true;this.message=error?.name==="QuotaExceededError"?"端末の保存容量が不足しています。":error?.message||"保存に失敗しました。"}}
         finally{if(!this.disposed)this.busy=false}
       }
     },
     render(){return h("div",{class:"offline-save"},[
-      h("button",{type:"button",class:"offline-action",disabled:this.busy,title:"保存が許可された動画ファイルを選択",onClick:this.choose},this.busy?"保存中…":"↓ オフライン用に保存"),
-      h("input",{ref:"file",type:"file",accept:"video/mp4,video/webm,video/quicktime,video/ogg,.mp4,.m4v,.webm,.mov,.ogv",style:{display:"none"},onChange:this.importFile}),
+      h("button",{type:"button",class:"offline-action",disabled:this.busy||this.running||this.denied,title:this.videoId?"保存可能な標準MP4を端末に保存":"保存が許可された動画ファイルを選択",onClick:this.choose},this.running?"保存処理中…":this.busy?"保存中…":this.videoId?"↓ オフライン用に保存":"＋ 動画ファイルを追加"),
+      !this.videoId?h("input",{ref:"file",type:"file",accept:"video/mp4,video/webm,video/quicktime,video/ogg,.mp4,.m4v,.webm,.mov,.ogv",style:{display:"none"},onChange:this.importFile}):null,
       this.message?h("small",{role:this.failed?"alert":"status",class:"offline-status"},this.message):null
     ])}
+  };
+}
+export function createOfflineDownloadStatus(h){
+  return {name:"OfflineDownloadStatus",data(){return{jobs:[],stopQueue:null}},
+    mounted(){this.stopQueue=kazuOfflineQueue.subscribe(rows=>{this.jobs=rows})},
+    beforeUnmount(){this.stopQueue?.()},
+    methods:{
+      openLibrary(){void this.$router.push({name:"Downloads"}).catch(()=>{})}
+    },
+    render(){
+      if(!this.jobs.length)return null;
+      const active=this.jobs.filter(offlineDownloadActive),finished=this.jobs.filter(job=>!offlineDownloadActive(job)).slice(0,4);
+      const label=job=>({queued:"ダウンロード待機中",requesting:"ダウンロード準備中",downloading:"ダウンロード中",saving:"端末に保存中",done:"ダウンロード完了",error:"ダウンロード失敗",cancelled:"中止済み"})[job.state];
+      const mb=bytes=>(bytes/1048576).toFixed(1)+" MB";
+      return h("aside",{class:"offline-download-status","aria-label":"ダウンロード状況"},[
+        h("div",{class:"offline-download-header"},[h("strong",null,active.length?"ダウンロード中 · "+active.length+"件":"ダウンロード"),h("button",{type:"button",onClick:this.openLibrary},"一覧")]),
+        h("div",{class:"offline-download-jobs"},[...active,...finished].map(job=>{
+          const percent=job.total>0?Math.min(100,Math.floor(job.received/job.total*100)):null;
+          const cancellable=offlineDownloadActive(job)&&job.state!=="saving";
+          return h("div",{key:job.id,class:"offline-download-job"},[
+            h("div",{class:"offline-download-title"},[h("strong",{title:job.title},job.title),h("span",null,label(job))]),
+            job.state==="downloading"?h("progress",{max:100,value:percent??undefined,"aria-label":job.title+"の進捗"}):null,
+            job.received>0?h("small",null,mb(job.received)+(job.total?" / "+mb(job.total)+(job.state==="downloading"?" · "+percent+"%":""):"")):null,
+            job.error?h("small",{role:"alert",class:"offline-download-error"},job.error):null,
+            h("div",{class:"offline-download-buttons"},[
+              cancellable?h("button",{type:"button",onClick:()=>kazuOfflineQueue.cancel(job.id)},"中止"):null,
+              job.state==="error"?h("button",{type:"button",onClick:()=>kazuOfflineQueue.enqueue(job)},"再試行"):null,
+              !offlineDownloadActive(job)?h("button",{type:"button",onClick:()=>kazuOfflineQueue.dismiss(job.id)},"閉じる"):null
+            ])
+          ])
+        }))
+      ])
+    }
   };
 }
 export function createDownloadsView(h,SaveButton){
@@ -35,7 +74,7 @@ export function createDownloadsView(h,SaveButton){
       const mb=value=>(value/1048576).toLocaleString("ja-JP",{maximumFractionDigits:1})+" MB";
       return h("section",{class:"offline-library","aria-label":"ダウンロード"},[
         h("header",{class:"offline-library-header"},[h("div",null,[h("h1",null,"ダウンロード"),h("small",null,this.rows.length+"件 · "+mb(bytes))]),h(SaveButton)]),
-        h("p",{class:"offline-help"},"保存が許可された動画ファイルを追加すると、この端末で通信なしで再生できます。"),
+        h("p",{class:"offline-help"},"再生画面から保存した動画や追加した動画ファイルを、この端末で通信なしで再生できます。"),
         this.error?h("p",{role:"alert"},this.error):null,
         this.selected?h("div",{class:"offline-player"},[h("div",{class:"offline-library-header"},[h("strong",null,this.selected.title),h("button",{type:"button",class:"offline-action",onClick:this.closePlayer},"閉じる")]),h("video",{key:this.mediaUrl,src:this.mediaUrl,controls:true,playsinline:true,autoplay:true,onError:()=>{this.error="この端末で再生できない動画形式です。"}})]):null,
         this.busy?h("p",{role:"status"},"保存動画を読み込み中…"):!this.rows.length?h("p",null,"保存した動画はありません。"):null,

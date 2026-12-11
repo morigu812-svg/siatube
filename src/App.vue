@@ -64,6 +64,7 @@
     <WatchFooter v-if="route.path === '/watch'" />
   </main>
   <SettingsView />
+  <OfflineDownloadStatus />
 </template>
 
 <script setup>
@@ -74,6 +75,7 @@ import HeaderSearch from "@/components/layout/HeaderSearch.vue";
 import Sidebar from "@/components/layout/Sidebar.vue";
 import WatchFooter from "@/components/layout/WatchFooter.vue";
 import SettingsView from "@/views/SettingsView.vue";
+import OfflineDownloadStatus from "@/components/layout/OfflineDownloadStatus.vue";
 import { useAppNotifications } from "@/composables/useAppNotifications.js";
 import { useSettingsModal } from "@/composables/useSettingsModal.js";
 import { useSidebar } from "@/composables/useSidebar.js";

@@ -14,7 +14,7 @@
         />
       </div>
 
-      <OfflineSaveButton :key="videoId" :videoId="videoId" :title="video?.title || ''" :author="video?.author?.name || ''" />
+      <OfflineSaveButton :key="videoId" :videoId="videoId" :title="video?.title || videoId" :author="video?.author?.name || ''" :denied="video?.downloadAllowed === false || video?.offlineDownloadAllowed === false || video?.isDownloadable === false || video?.hasDrm === true" />
       <template v-if="video">
       <h1 class="video-title" ref="videoTitle">{{ title }}</h1>
       <div class="video-info channel-info">

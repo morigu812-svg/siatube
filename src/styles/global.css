@@ -162,3 +162,19 @@ body {
 .offline-player{margin:12px 0}
 .offline-player video{display:block;width:100%;max-height:70vh;background:#000;border-radius:10px}
 @media(max-width:789px){.offline-library{padding:10px}.offline-row{padding:7px}html body #app .sidebar .sidebar-label{font-size:10px!important;white-space:nowrap}}
+
+
+/* Route-independent download progress. Keep the rest of the UI interactive. */
+.offline-download-status{position:fixed;top:calc(72px + env(safe-area-inset-top,0px));right:12px;z-index:1450;width:min(320px,calc(100vw - 24px));max-height:min(48vh,420px);display:flex;flex-direction:column;box-sizing:border-box;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-primary,#fff);color:var(--text-primary,#151515);box-shadow:0 4px 18px #0003;font-size:12px;overflow:hidden}
+.offline-download-header,.offline-download-title,.offline-download-buttons{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.offline-download-header{padding:8px 10px;border-bottom:1px solid var(--border-color)}
+.offline-download-jobs{overflow-y:auto;overscroll-behavior:contain}
+.offline-download-job{display:grid;gap:5px;padding:8px 10px;border-bottom:1px solid var(--border-color)}
+.offline-download-job:last-child{border-bottom:0}
+.offline-download-title strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.offline-download-title span{flex:none;color:var(--text-secondary)}
+.offline-download-job progress{width:100%;height:7px;accent-color:var(--accent-color)}
+.offline-download-status button{border:0;background:transparent;color:var(--text-primary);font:inherit;text-decoration:underline;cursor:pointer;padding:4px 6px}
+.offline-download-buttons{justify-content:flex-end}
+.offline-download-error{color:var(--danger,#d33);overflow-wrap:anywhere}
+@media(max-width:789px){.offline-download-status{top:calc(68px + env(safe-area-inset-top,0px));width:min(280px,calc(100vw - 24px))}}
