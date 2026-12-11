@@ -399,7 +399,7 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
       const status=this.loading?skeleton:this.error?h("div",{class:"kazu-music-status",role:"alert"},[h("p",null,this.error),h("button",{type:"button",onClick:()=>this.loadMusic(this.query)},"再試行")]):!this.rows.length?h("p",{class:"kazu-music-status"},this.section==="history"?"再生履歴はまだありません。":"ミュージックビデオが見つかりませんでした。"):h("div",{class:listClass},this.rows.map(card));
       const browse=h("div",{class:"kazu-music-feed"},[
         h("nav",{class:"kazu-music-chips","aria-label":"カテゴリ"},[chip("","すべて"),h("button",{type:"button",class:{active:this.section==="bgm"},onClick:()=>this.navigate("","bgm"),"aria-pressed":this.section==="bgm"},"LINK BASE BGM"),...musicSections.slice(1).map(([q,label])=>chip(q,label))]),
-        this.section==="history"?h("h2",{style:"font-size:20px;margin:12px 0"},"再生履歴"):null,status,h("small",{class:"kazu-music-release"},"KazuMusic v2.2.74")]);
+        this.section==="history"?h("h2",{style:"font-size:20px;margin:12px 0"},"再生履歴"):null,status,h("small",{class:"kazu-music-release"},"KazuMusic v2.2.75")]);
       const watch=selected?h("div",{class:"kazu-music-feed"},[h("div",{class:"kazu-music-watch"},[
         h("section",{class:"kazu-music-watch-primary"},[
           h("div",{class:"kazu-music-watch-player"},[h(StreamPlayer,{key:selected.id,videoId:selected.id,videoTitle:selected.title,videoArtist:selected.channel,videoThumbnail:selected.thumbnail})]),

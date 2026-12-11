@@ -2,7 +2,7 @@
   <div style="position:relative;aspect-ratio:16/9;background:#000;color:#fff;display:grid;place-items:center;overflow:hidden">
     <PlayerLoading v-if="state.phase === 'request'">
       <span style="position:relative;z-index:2;color:#fff;font-size:15px;font-weight:600;text-align:center">MP4（{{ quality === "auto" ? "自動" : quality }}）配信URLを取得中… {{ state.elapsed }}秒</span>
-      <small style="color:#fff;text-align:center">{{ kazuMp4RequestLabel(state.requestPhase) }}・v2.2.49</small>
+      <small style="color:#fff;text-align:center">{{ kazuMp4RequestLabel(state.requestPhase) }}・v2.2.75</small>
       <button type="button" style="pointer-events:auto;border:1px solid #ffffff70;background:#fff;color:#111;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer" @click="retry">取得し直す</button>
     </PlayerLoading>
     <div v-else-if="state.phase === 'error'" role="alert" style="padding:16px;text-align:center">
@@ -19,10 +19,14 @@
         @seeking="mediaWaiting" @seeked="mediaCanPlay" @pause="mediaPaused"
         @error="mediaError" @ended="ended" />
       <audio v-if="state.audioSrc" ref="audioPlayer" :key="`audio-${state.key}`" :data-mp4-key="state.key" preload="auto" style="display:none" aria-hidden="true" />
-      <div v-if="state.phase === 'manual' || (!state.hasPlayed && state.phase !== 'ready')" style="position:absolute;inset:0;z-index:2;display:grid;place-items:center;pointer-events:none">
+      <PlayerLoading v-if="state.phase !== 'manual' && !state.hasPlayed && state.phase !== 'ready'" overlay style="pointer-events:none">
+        <small style="color:#fff">候補 {{ state.index }}/{{ state.count }}・{{ state.elapsed }}秒</small>
+        <button type="button" style="pointer-events:auto;border:1px solid #ffffff70;background:#fff;color:#111;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer" @click="playNow">再生する</button>
+        <button type="button" style="pointer-events:auto;border:1px solid #ffffff70;background:#fff;color:#111;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer" @click="retry">再取得</button>
+      </PlayerLoading>
+      <div v-else-if="state.phase === 'manual'" style="position:absolute;inset:0;z-index:2;display:grid;place-items:center;pointer-events:none">
         <div role="status" style="display:grid;gap:8px;justify-items:center;padding:12px 20px;background:rgba(0,0,0,.75);color:#fff;border-radius:12px;font-size:14px;font-variant-numeric:tabular-nums">
-          <span>{{ state.phase === 'manual' ? '再生ボタンを押してください' : 'MP4データを読み込み中…' }}</span>
-          <small v-if="state.phase !== 'manual'">候補 {{ state.index }}/{{ state.count }}・{{ state.elapsed }}秒</small>
+          <span>再生ボタンを押してください</span>
           <button type="button" style="pointer-events:auto;border:1px solid #ffffff70;background:#fff;color:#111;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer" @click="playNow">再生する</button>
           <button type="button" style="pointer-events:auto;border:1px solid #ffffff70;background:#fff;color:#111;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer" @click="retry">再取得</button>
         </div>

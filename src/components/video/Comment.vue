@@ -58,7 +58,7 @@
           </div>
 
           <button
-            v-if="!c.repliesExpanded && (c.replyContinuation || c.repliesLoaded)"
+            v-if="!c.repliesLoading && !c.repliesExpanded && (c.replyContinuation || c.repliesLoaded)"
             class="replies-btn"
             type="button"
             :disabled="c.repliesLoading"
@@ -70,6 +70,7 @@
                 ? `返信を表示${c.replyCount ? ` (${c.replyCount})` : ""}`
                 : `返信を表示${c.replyCount ? ` (${c.replyCount})` : ""}` }}
           </button>
+          <KazuSkeleton v-if="c.repliesLoading" variant="comment" :count="2" label="返信を読み込んでいます" />
           <p v-if="c.repliesError" class="error-msg">{{ c.repliesError }}</p>
 
           <ul v-if="c.repliesExpanded && c.replies.length" class="reply-list">
@@ -110,7 +111,7 @@
           </ul>
           <div v-if="c.repliesExpanded" class="reply-actions">
             <button
-              v-if="c.repliesNextContinuation"
+              v-if="c.repliesNextContinuation && !c.repliesLoading"
               class="replies-btn"
               type="button"
               :disabled="c.repliesLoading"

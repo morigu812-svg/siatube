@@ -22,6 +22,6 @@ if (typeof console !== 'undefined') {
 kazuInstallDesign({liquidGlassCss,youtubeCss,getLegacyDark:()=>computeIsDarkFromMode(loadDisplayMode())});
 configureDefaultRequestProxy(KAZU_DEFAULT_PROXY_URL);
 const kazuApp = createApp(App).use(router).component("KazuSkeleton", KazuSkeleton);
-kazuInstallDiagnostics(kazuApp);
+kazuInstallDiagnostics(kazuApp,()=>router.currentRoute.value);
 kazuApp.mount("#app");
 void router.isReady().then(() => finishKazuStartup(), () => finishKazuStartup());

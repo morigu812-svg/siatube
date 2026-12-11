@@ -75,8 +75,11 @@ let kazuPlaybackSessionMode = null;
 export function saveDefaultPlayback(mode) {
   const value=String(mode);
   if(!['1','2','3','mp4'].includes(value))return;
-  kazuPlaybackSessionMode=value;
-  safeSetItem(STORAGE_KEYS.DEFAULT_PLAYBACK,value);
+  // Do not let an old stored value override the latest in-memory choice if a write fails.
+  try {
+    localStorage.setItem(STORAGE_KEYS.DEFAULT_PLAYBACK, JSON.stringify(value));
+    kazuPlaybackSessionMode=null;
+  } catch { kazuPlaybackSessionMode=value; }
   try {
     setCookie('StreamType', value, 3650); // optional legacy cookie
   } catch (e) {
@@ -91,9 +94,9 @@ export function saveDefaultPlayback(mode) {
  */
 export function loadDefaultPlayback() {
   try {
+    if (kazuPlaybackSessionMode) return kazuPlaybackSessionMode;
     const fromStorage = safeGetItem(STORAGE_KEYS.DEFAULT_PLAYBACK, null);
     if (['1','2','3','mp4'].includes(String(fromStorage))) return String(fromStorage);
-    if (kazuPlaybackSessionMode) return kazuPlaybackSessionMode;
 
     const cookieMode = getCookie('StreamType');
     if (['1','2','3','mp4'].includes(cookieMode)) {

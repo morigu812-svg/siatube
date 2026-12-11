@@ -133,3 +133,12 @@ test("MP4 persists even if iframe cookie access throws", (t)=>{
  globalThis.document={set cookie(_){throw new Error("blocked")}};
  saveDefaultPlayback("mp4");assert.equal(loadDefaultPlayback(),"mp4");assert.equal(values.get("defaultPlaybackMode"),'"mp4"');
 });
+
+
+test("repeated playback changes remain authoritative when storage writes are blocked",()=>{
+ const oldStorage=globalThis.localStorage,oldDocument=globalThis.document;
+ try{globalThis.localStorage={getItem:()=>'"1"',setItem(){throw Error("blocked")}};globalThis.document={cookie:""};
+ for(const mode of ["mp4","2","1","mp4","1"]){saveDefaultPlayback(mode);assert.equal(loadDefaultPlayback(),mode)}
+ const values=new Map();globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};saveDefaultPlayback("1");assert.equal(loadDefaultPlayback(),"1");
+ }finally{globalThis.localStorage=oldStorage;globalThis.document=oldDocument}
+});

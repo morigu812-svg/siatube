@@ -28,10 +28,10 @@ test("successful documented proxy envelopes are unwrapped; ordinary results and 
   assert.equal(normalizeKazuProxyResponse(wrap({error:"Request failed with status 403"}),false).status,200);
   assert.equal(normalizeKazuProxyResponse(wrap({error:"Request failed with status 429"}),true).status,429);
 });
-test("startup uses static markup, a cyan indeterminate progress bar and reduced-motion support",()=>{
+test("startup uses static markup, skeleton shapes and reduced-motion support",()=>{
   const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
   assert.match(html,/<div id="kazu-startup"[\s\S]*?<div id="app"><\/div>/);
-  assert.match(html,/role="progressbar"/);
+  assert.match(html,/class="kazu-startup-skeleton"/);
   assert.match(html,/#0094d4/);
   assert.match(html,/scaleX\(\.17\)/);
   assert.match(html,/scaleX\(\.64\)/);

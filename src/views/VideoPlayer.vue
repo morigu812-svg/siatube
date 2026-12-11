@@ -1169,6 +1169,11 @@ export default {
   },
   mounted() {
     window.scrollTo(0, 0);
+    this._playbackSettingHandler=(event)=>{
+      const mode=event?.detail?.mode;
+      this.localStreamType=["1","2","3","mp4"].includes(mode)?mode:loadDefaultPlayback();
+    };
+    window.addEventListener("kazu-playback-mode-changed",this._playbackSettingHandler);
     document.addEventListener("click", this.handleClickOutside);
     document.addEventListener("keydown", this.handleEscape);
     window.addEventListener(
@@ -1181,6 +1186,7 @@ export default {
 
     // watch for storage changes from other tabs
     this._storageHandler = (e) => {
+      if(e.key==="defaultPlaybackMode"||e.key===null)this._playbackSettingHandler();
       if (e.key === "subscriptions_v1") {
         const val = subscriptionManager.isSubscribed(this.authorId);
         console.debug("storage event on watch page", {
@@ -1200,6 +1206,7 @@ export default {
       this.onSubscriptionsChanged
     );
     window.removeEventListener("storage", this._storageHandler);
+    window.removeEventListener("kazu-playback-mode-changed",this._playbackSettingHandler);
     if (this._autoplayTimer) {
       clearTimeout(this._autoplayTimer);
       this._autoplayTimer = null;

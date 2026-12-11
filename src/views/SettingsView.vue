@@ -85,7 +85,7 @@
             role="status"
             aria-live="polite"
           >
-            <span class="proxy-check-spinner" aria-hidden="true"></span>
+            <KazuSkeleton variant="menu" :count="1" label="プロキシ接続を確認しています" style="flex:1;min-width:0" />
             <span>{{ requestProxyJsonpEnabled
               ? "JSONPプロキシを確認しています…"
               : "プロキシを確認しています…" }}</span>
@@ -135,6 +135,7 @@
           <label
             ><input
               type="radio"
+              name="kazu-default-playback"
               :checked="defaultPlaybackMode === '1'"
               @change="handlePlaybackModeChange('1')"
             />
@@ -143,6 +144,7 @@
           <label
             ><input
               type="radio"
+              name="kazu-default-playback"
               :checked="defaultPlaybackMode === '2'"
               @change="handlePlaybackModeChange('2')"
             />
@@ -151,6 +153,7 @@
           <label
             ><input
               type="radio"
+              name="kazu-default-playback"
               :checked="defaultPlaybackMode === 'mp4'"
               @change="handlePlaybackModeChange('mp4')"
             />
@@ -367,7 +370,7 @@ const requestProxySuccessDescription =
   "プロキシを経由して、正しくしあtubeサーバーに接続ができ有効なレスポンスが返って来ました来ました";
 
 // Settings state
-const defaultPlaybackMode = ref("1");
+const defaultPlaybackMode = ref(loadDefaultPlayback());
 const autoplayEnabled = ref(true);
 const ambientLightEnabled = ref(true);
 const shortVideoFilterEnabled = ref(false);
@@ -419,6 +422,7 @@ onMounted(() => {
     window.addEventListener(REQUEST_PROXY_HEALTH_EVENT, handleRequestProxyHealthEvent);
     window.addEventListener(REQUEST_PROXY_CONFIG_EVENT, handleRequestProxyConfigEvent);
     window.addEventListener(AMBIENT_LIGHT_SETTING_EVENT, handleAmbientLightSettingEvent);
+    window.addEventListener('kazu-playback-mode-changed',syncPlaybackSetting);
     window.addEventListener("storage", handleAmbientLightStorageEvent);
   }
   restoreRequestProxyCheck();
@@ -479,6 +483,7 @@ const requestProxyUrlError = computed(() => {
 watch(modalIsOpen, (open) => {
   ambientTapCounter.reset();
   if (open) {
+    defaultPlaybackMode.value = loadDefaultPlayback();
     designMode.value = kazuGetDesign();
     shortsMinimumViews.value = loadShortsMinimumViews();
     autoplayEnabled.value = loadAutoplay();
@@ -508,7 +513,7 @@ const loadSettings = () => {
   try {
     const savedSettings = loadFromLocalStorage();
     if (savedSettings) {
-      defaultPlaybackMode.value = savedSettings.defaultPlaybackMode || "1";
+      defaultPlaybackMode.value = loadDefaultPlayback();
       shortVideoFilterEnabled.value =
         savedSettings.shortVideoFilterEnabled || false;
       shortVideoFilterMinutes.value =
@@ -575,6 +580,10 @@ const closeSettings = () => {
 };
 
 // Event handlers
+function syncPlaybackSetting(event){
+  const mode=event?.detail?.mode;
+  defaultPlaybackMode.value=['1','2','3','mp4'].includes(mode)?mode:loadDefaultPlayback();
+}
 const handlePlaybackModeChange = (newMode) => {
   defaultPlaybackMode.value = newMode;
   saveDefaultPlayback(newMode);
@@ -782,6 +791,7 @@ onBeforeUnmount(() => {
     window.removeEventListener(REQUEST_PROXY_HEALTH_EVENT, handleRequestProxyHealthEvent);
     window.removeEventListener(REQUEST_PROXY_CONFIG_EVENT, handleRequestProxyConfigEvent);
     window.removeEventListener(AMBIENT_LIGHT_SETTING_EVENT, handleAmbientLightSettingEvent);
+    window.removeEventListener('kazu-playback-mode-changed',syncPlaybackSetting);
     window.removeEventListener("storage", handleAmbientLightStorageEvent);
   }
 });

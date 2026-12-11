@@ -16,8 +16,8 @@
       :title="`${searchKind === 'short' ? 'ショート' : 'ロング'}の検索結果: ${query}`"
       sequential-thumbnails
     />
-    <div v-if="!loading && !error && !videos.length" class="no-results">
-      {{ loadingMore ? "追加の検索結果を取得中…" : (searchKind === 'short' ? 'ショート' : 'ロング') + "動画が見つかりませんでした。" }}
+    <div v-if="!loading && !loadingMore && !error && !videos.length" class="no-results">
+      {{ (searchKind === 'short' ? 'ショート' : 'ロング') + "動画が見つかりませんでした。" }}
     </div>
     <VideoList v-if="!loading && !error && searchKind === 'long' && otherResults.length"
       :key="'other-'+searchSequence" :videos="otherResults" title="チャンネル・再生リスト" sequential-thumbnails />
