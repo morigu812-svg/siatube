@@ -64,7 +64,7 @@
     <router-view />
     <WatchFooter v-if="route.path === '/watch'" />
   </main>
-  <SettingsView />
+  <SettingsView v-if="settingsHasOpened" />
   <OfflineDownloadStatus />
 </template>
 
@@ -88,7 +88,7 @@ import {
 const route = useRoute();
 const router = useRouter();
 const { sidebarOpen, handleToggleSidebar } = useSidebar(route);
-const { openSettingsModal } = useSettingsModal();
+const { openSettingsModal, hasOpened: settingsHasOpened } = useSettingsModal();
 const {
   connectionFailurePrompt,
   guardProgressMessage,

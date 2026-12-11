@@ -45,3 +45,13 @@ function verify(normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbn
 test("embedded raster MIME normalization preserves original bytes without recompression", () => {
   assert.ok(verify(normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbnail, assert.ok) > 40);
 });
+
+
+test("repeated normalization preserves bytes and invalid input after cache churn",()=>{
+ for(let i=0;i<180;i++){
+  const raw="/9j/4AAQSkZJRgABAQAA"+"AAAA".repeat(i);
+  const canonical="data:image/jpeg;base64,"+raw;
+  assert.equal(normalizeKazuImageSource(raw),canonical);assert.equal(normalizeKazuImageSource(raw),canonical);
+ }
+ assert.equal(normalizeKazuImageSource("data:image/svg+xml;base64,PHN2Zz4="),"data:image/svg+xml;base64,PHN2Zz4=");
+});

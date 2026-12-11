@@ -28,3 +28,12 @@ test("home and search share a single in-flight request and cached snapshot",asyn
   assert.equal(count,1);assert.equal(a,b);
   assert.equal(await loadSharedTrendData(fetchImpl),a);assert.equal(count,1);
 });
+
+
+test("search only inspects thumbnail bytes for matching trend rows",()=>{
+ let unmatchedReads=0;
+ const irrelevant={id:"xxxxxxxxxxx",get thumbnails(){unmatchedReads++;throw Error("unnecessary thumbnail processing")}};
+ const item=normalizeSearchItem({type:"video",videoId:"abcdefghijk",thumbnails:[low]});
+ const result=applySharedTrendThumbnails([item],{trending:[irrelevant,trend.trending[0]],music:[irrelevant]});
+ assert.equal(unmatchedReads,0);assert.equal(result[0].thumbnails.standard.url,exact.url);
+});

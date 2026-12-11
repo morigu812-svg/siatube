@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {normalizeSearchItem} from "../src/services/api/siatubeAdapters.js";
-import {musicVideoRows,musicThumbnailSources,musicAvatarSources,advanceMusicImage,hydrateMusicAvatars,failMusicAvatar} from "../src/services/media/musicMode.js";
+import {musicVideoRows,musicThumbnailSources,musicAvatarSources,advanceMusicImage,hydrateMusicAvatars,failMusicAvatar,createMusicAvatarScheduler} from "../src/services/media/musicMode.js";
 test("music selects highest-resolution supplied thumbnail and falls back to public WebP sizes",()=>{
  const row=musicVideoRows([{id:"abcdefghijk",title:"Song Official Music Video",thumbnails:[{url:"https://img.example/low.webp",width:120},{url:"https://img.example/high.webp",width:1920}],author:{thumbnail:[{url:"https://img.example/avatar.jpg"}]}}])[0];
  assert.equal(row.thumbnail,"https://img.example/high.webp");assert.equal(row.avatar,"https://img.example/avatar.jpg");
@@ -48,4 +48,18 @@ test("channel icon uses provider embedded bytes, nested author metadata and prot
  assert.match(musicVideoRows([item])[0].avatar,/^data:image\/webp;base64,/);
  assert.equal(normalizeSearchItem({channelIcons:["//yt3.ggpht.com/icon"]}).channelIcon,"https://yt3.ggpht.com/icon");
  assert.deepEqual(musicAvatarSources({data:{author:{collaborators:[{thumbnail:"https://img.example/author.jpg"}]}}}),["https://img.example/author.jpg"]);
+});
+
+
+test("avatar lookups wait for nearby cards and abort on navigation",async()=>{
+ const rows=musicVideoRows(Array.from({length:6},(_,i)=>({id:"abcdefghij"+i,title:"Song MV"})));
+ let notify,observed=[],disconnected=0,calls=[];
+ class Observer{constructor(cb){notify=cb}observe(node){observed.push(node)}unobserve(){}disconnect(){disconnected++}}
+ const controller=new AbortController();
+ const nodes=rows.map(row=>({getAttribute:()=>row.id}));
+ const scheduler=createMusicAvatarScheduler(rows,null,async id=>{calls.push(id);return {author:{thumbnail:"https://img.example/"+id+".png"}}},controller.signal,Observer);
+ scheduler.refresh({querySelectorAll:()=>nodes});assert.equal(observed.length,6);assert.equal(calls.length,0);
+ notify([{target:nodes[0],isIntersecting:true},{target:nodes[1],isIntersecting:false}]);
+ await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(calls,[rows[0].id]);assert.ok(rows[0].avatar);assert.equal(rows[1].avatar,"");
+ controller.abort();notify([{target:nodes[1],isIntersecting:true}]);await new Promise(resolve=>setImmediate(resolve));assert.equal(calls.length,1);assert.equal(disconnected,1);
 });

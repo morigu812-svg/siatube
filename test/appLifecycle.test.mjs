@@ -201,8 +201,10 @@ test("settings dialog syncs storage and releases its listener and body class", a
   values.set("settingsModalOpen", "true");
   const { state, unmount } = mount(useSettingsModal);
   assert.equal(state.isOpen.value, false, "a fresh page starts closed");
+  assert.equal(state.hasOpened.value,false,"settings are deferred until first open");
   state.openSettingsModal();
   await nextTick();
+  assert.equal(state.hasOpened.value,true,"first open mounts settings");
   assert.equal(values.get("settingsModalOpen"), "true");
   assert.equal(classes.has("settings-modal-open"), true);
   const storageEvent = Object.assign(new Event("storage"), {
@@ -212,6 +214,7 @@ test("settings dialog syncs storage and releases its listener and body class", a
   await nextTick();
   assert.equal(state.isOpen.value, false);
   assert.equal(classes.has("settings-modal-open"), false);
+  assert.equal(state.hasOpened.value,true,"keep settings mounted for future opens");
   state.openSettingsModal();
   await nextTick();
   unmount();

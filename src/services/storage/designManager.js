@@ -10,8 +10,9 @@ export function createKazuDesignController({documentRef,getStorage=()=>globalThi
   if(current!=="youtube"&&next==="youtube")previousDark=root.classList.contains("dark-mode");
   if(current==="youtube"&&next!=="youtube")root.classList.toggle("dark-mode",previousDark);
   current=next;
-  style.textContent=next==="youtube"?youtubeCss:liquidGlassCss;
-  root.dataset.kazuDesign=next;
+  const css=next==="youtube"?youtubeCss:liquidGlassCss;
+  if(style.textContent!==css)style.textContent=css;
+  if(root.dataset.kazuDesign!==next)root.dataset.kazuDesign=next;
   if(next==="youtube")root.classList.toggle("dark-mode",Boolean(mediaQuery?.matches));
   if(!style.isConnected)documentRef.head.appendChild(style);
   if(persist){try{getStorage()?.setItem(KAZU_DESIGN_KEY,next);}catch{}}

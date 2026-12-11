@@ -5,6 +5,7 @@ const STORAGE_KEY = "settingsModalOpen";
 export function useSettingsModal() {
   // A new page always starts with the settings dialog closed.
   const isOpen = ref(false);
+  const hasOpened = ref(false);
 
   function openSettingsModal() {
     isOpen.value = true;
@@ -15,6 +16,7 @@ export function useSettingsModal() {
   }
 
   watch(isOpen, (value) => {
+    if(value)hasOpened.value=true;
     try {
       localStorage.setItem(STORAGE_KEY, value ? "true" : "false");
     } catch (error) {
@@ -39,7 +41,7 @@ export function useSettingsModal() {
     } catch {}
   });
 
-  const settingsModal = { isOpen, openSettingsModal, closeSettingsModal };
+  const settingsModal = { isOpen, hasOpened, openSettingsModal, closeSettingsModal };
   provide("settingsModal", settingsModal);
   return settingsModal;
 }

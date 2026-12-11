@@ -79,13 +79,16 @@ export function kazuVideoWebpEntries(item) {
       ...(Array.isArray(original.candidates) ? original.candidates : [])]),
     item.base64imge,item.thumbnail,item.thumbnailUrl
   ];
-  const seen = new Set();
+  const seen = new Set(),rawSeen=new Set();
   const entries = supplied.flatMap(entry => {
     const raw = typeof entry === "string" ? {url:entry} : entry;
     const source = raw?.url || raw?.base64 || raw?.data;
-    if (!source) return [];
-    const url = normalizeKazuImageSource(source);
-    if (!kazuIsWebp({url}) || seen.has(url)) return [];
+    if (!source||rawSeen.has(source)) return [];
+    rawSeen.add(source);
+    const embedded=normalizeKazuEmbeddedRaster(source);
+    const url=embedded||source;
+    const webp=embedded?embedded.startsWith("data:image/webp;base64,"):typeof url==="string"&&/^https:\/\/[^\s?#]+\.webp(?:[?#][^\s]*)?$/i.test(url);
+    if (!webp || seen.has(url)) return [];
     seen.add(url);
     return [{...raw,url}];
   });

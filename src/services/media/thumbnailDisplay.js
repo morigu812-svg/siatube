@@ -50,8 +50,27 @@ function kazuEmbeddedRaster(value) {
   return mime ? { mime, source: "data:" + mime + ";base64," + data } : null;
 }
 
+// Cache only bounded, successfully validated raster data. Remote URLs are
+// returned unchanged; the total retained source + normalized text is capped.
+const kazuRasterCache=new Map();
+let kazuRasterCacheSize=0;
+const KAZU_RASTER_CACHE_LIMIT=2*1024*1024;
 export function normalizeKazuEmbeddedRaster(value) {
-  return kazuEmbeddedRaster(value)?.source || "";
+  if(typeof value!=="string"||value.length>KAZU_IMAGE_LIMIT||/^(?:https?:|blob:|\/\/)/i.test(value))return "";
+  const hit=kazuRasterCache.get(value);
+  if(hit!==undefined){kazuRasterCache.delete(value);kazuRasterCache.set(value,hit);return hit;}
+  const result=kazuEmbeddedRaster(value)?.source||"";
+  if(!result)return "";
+  const size=value.length+result.length;
+  if(size<=KAZU_RASTER_CACHE_LIMIT/2){
+    while(kazuRasterCache.size>=128||kazuRasterCacheSize+size>KAZU_RASTER_CACHE_LIMIT){
+      const key=kazuRasterCache.keys().next().value;
+      kazuRasterCacheSize-=key.length+kazuRasterCache.get(key).length;
+      kazuRasterCache.delete(key);
+    }
+    kazuRasterCache.set(value,result);kazuRasterCacheSize+=size;
+  }
+  return result;
 }
 
 export function normalizeKazuImageSource(value) {

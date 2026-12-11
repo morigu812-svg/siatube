@@ -26,14 +26,19 @@ export async function loadSharedTrendData(fetchImpl = globalThis.fetch) {
 }
 export function applySharedTrendThumbnails(items, data) {
   if (!data || !Array.isArray(items)) return items;
+  const wanted=new Set(items.filter(item=>item?.type==="video").map(item=>item.videoId||item.id).filter(Boolean));
+  if(!wanted.size)return items;
   const byId = new Map();
   for (const key of ["trending","music","gaming"]) {
     for (const video of Array.isArray(data[key]) ? data[key] : []) {
       const id = video?.id || video?.videoId;
+      if(!wanted.has(id)||byId.has(id))continue;
       const entry = video?.thumbnails?.standard;
       const url = normalizeKazuEmbeddedRaster(entry?.url);
-      if (id && url && !byId.has(id)) byId.set(id, {...entry,url});
+      if (url) byId.set(id, {...entry,url});
+      if(byId.size===wanted.size)break;
     }
+    if(byId.size===wanted.size)break;
   }
   return items.map(item => {
     if (item?.type !== "video") return item;
