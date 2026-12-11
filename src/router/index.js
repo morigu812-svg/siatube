@@ -19,7 +19,7 @@ import DownloadsView from "@/views/DownloadsView.vue";
 import SettingsView from "@/views/SettingsView.vue";
 
 const routes = [
-  { path: '/music', name: 'Music', component: createKazuMusicView(createVNode, search, loadSharedTrendData, StreamPlayer), props: route => ({ query: route.query.q || '', videoId: route.query.v || '', section: route.query.section || '' }) },
+  ...(isStandaloneMusicEdition() ? [{ path: '/music', name: 'Music', component: createKazuMusicView(createVNode, search, loadSharedTrendData, StreamPlayer), props: route => ({ query: route.query.q || '', videoId: route.query.v || '', section: route.query.section || '' }) }] : []),
   {
     path: "/", 
     name: "Home",

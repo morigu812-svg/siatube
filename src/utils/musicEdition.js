@@ -2,7 +2,8 @@ export function isStandaloneMusicEdition(root=globalThis.document?.documentEleme
   return root?.getAttribute?.("data-kazu-edition")==="music";
 }
 export function guardMusicEdition(to,standalone=isStandaloneMusicEdition()){
-  return standalone&&to.name!=="Music"?{name:"Music",replace:true}:true;
+  if(standalone)return to.name==="Music"?true:{name:"Music",replace:true};
+  return to.name==="Music"?{name:"Home",replace:true}:true;
 }
 // Keep GAS /exec and iframe addresses unchanged during Music navigation.
 export function createMusicMemoryHistory(){

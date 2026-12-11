@@ -15,3 +15,8 @@ test("standalone history starts at Music and supports query navigation without m
  h.listen((to,from,info)=>event={to,from,info});h.go(-1);
  assert.equal(h.location,"/music");assert.equal(event.from,"/music?q=def");assert.equal(event.info.delta,-1);
 });
+
+test("normal KazuTube does not expose the internal Music route",()=>{
+ assert.deepEqual(guardMusicEdition({name:"Music"},false),{name:"Home",replace:true});
+ assert.equal(guardMusicEdition({name:"Music"},true),true);
+});

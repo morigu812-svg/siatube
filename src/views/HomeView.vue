@@ -57,7 +57,6 @@ export default {
       categories: [
         { key: "trending", label: "急上昇" },
         { key: "gaming", label: "ゲーム" },
-        { key: "music", label: "音楽" },
       ],
     };
   },
