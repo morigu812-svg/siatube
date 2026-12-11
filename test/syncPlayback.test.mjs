@@ -284,3 +284,49 @@ test("a timeupdate before the queued user pause event cannot restart playback", 
   assert.equal(controller.wantsPlay, false);
   assert.equal(video.plays, 1);
 });
+
+test("MP4 small drift adjusts the audio without changing the visible playback rate", async (t) => {
+  const { video, audio, controller } = harness(t, { clockOwner: "video" });
+  controller.play();
+  await flush();
+  video.time = 10.3;
+  audio.time = 10;
+  t.mock.timers.tick(100);
+  assert.equal(video.playbackRate, 1);
+  assert.ok(audio.playbackRate > 1 && audio.playbackRate <= 1.04);
+  assert.deepEqual(video.seeks, []);
+});
+
+test("MP4 sustained drift never rewinds the native video timeline", async (t) => {
+  const { video, audio, controller } = harness(t, { clockOwner: "video" });
+  controller.play();
+  await flush();
+  video.time = 42;
+  audio.time = 40;
+  for (let i = 0; i < 5; i++) { t.mock.timers.tick(100); await flush(); }
+  assert.equal(video.currentTime, 42);
+  assert.deepEqual(video.seeks, []);
+  assert.equal(audio.currentTime, 42);
+  assert.deepEqual(audio.seeks, [42]);
+  video.currentTime = 60;
+  await flush();
+  assert.equal(audio.currentTime, 60);
+  assert.equal(controller.wantsPlay, true);
+  assert.deepEqual(video.seeks, [60]);
+});
+
+test("MP4 audio ending slightly early at low readyState does not freeze the video", async (t) => {
+  const { video, audio, controller } = harness(t, { clockOwner: "video" });
+  controller.play();
+  await flush();
+  video.time = 119.9;
+  audio.time = 119.8;
+  audio.ended = true;
+  audio.paused = true;
+  audio.readyState = 2;
+  audio.dispatchEvent(new Event("pause"));
+  t.mock.timers.tick(100);
+  assert.equal(controller.wantsPlay, true);
+  assert.equal(video.paused, false);
+  assert.deepEqual(video.seeks, []);
+});

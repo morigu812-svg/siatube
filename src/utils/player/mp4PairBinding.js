@@ -56,7 +56,7 @@ export function createMp4PairBinding({
   try {
     controller = createSyncPlayback({
       video,audio,videoSources:[{url:videoUrl}],audioSources:{url:audioUrl},
-      playbackRate:baseRate,
+      playbackRate:baseRate,clockOwner:"video",
       onPlaybackIntent(playing) { emit(playing ? "play" : "pause"); },
       onPlayError(error) {
         if (error?.name === "NotAllowedError") emit("manual");

@@ -22,11 +22,12 @@ function setSources(media, sources) {
   media.load();
 }
 
-// Video owns user commands and seeks; the uninterrupted audio clock owns drift correction.
+// Video owns user commands and seeks. MP4 can also keep its visible timeline authoritative;
+// other synchronized players retain the uninterrupted audio clock.
 // One controller owns both elements, including every asynchronous play request.
 export function createSyncPlayback({
   video, audio, videoSources, audioSources, initialTime = 0, playbackRate = 1,
-  onDrift = () => {}, onPlayError = () => {}, onPlaybackIntent = () => {},
+  onDrift = () => {}, onPlayError = () => {}, onPlaybackIntent = () => {}, clockOwner = "audio",
 }) {
   if (!video || !audio) return null;
   video.__syncPlaybackCleanup?.();
@@ -34,6 +35,7 @@ export function createSyncPlayback({
   video.pause();
   audio.pause();
 
+  const videoOwnsClock = clockOwner === "video";
   let disposed = false;
   let wantsPlay = false;
   let baseRate = playbackRate;
@@ -127,6 +129,10 @@ export function createSyncPlayback({
   }
 
   function ready(media) {
+    // At the very end an audio-only MP4 track can have slightly less padding.
+    // Do not hold the visible video merely because that audio track has ended.
+    if (videoOwnsClock && media === audio && audio.ended && !audio.seeking && !audio.error &&
+        Number.isFinite(video.duration) && video.duration - video.currentTime <= 2) return true;
     return media.readyState >= 3 && !media.seeking && !media.error;
   }
 
@@ -195,8 +201,10 @@ export function createSyncPlayback({
     if (Math.abs(diff) >= HARD_SYNC_SECONDS) {
       largeDriftSince ??= now;
       if (now - largeDriftSince >= 300 && now - lastHardSync >= HARD_SYNC_COOLDOWN_MS) {
-        // Correct the silent video, preserving the audio timeline and pitch.
-        seek(video, audio.currentTime);
+        // In MP4 the native video controls own the visible playback position.
+        // Never jump that position back to a stale auxiliary audio clock.
+        if (videoOwnsClock) seek(audio, video.currentTime);
+        else seek(video, audio.currentTime);
         lastHardSync = now;
         resetRates();
         return;
@@ -206,8 +214,13 @@ export function createSyncPlayback({
     }
     const adjustment = Math.abs(diff) <= DRIFT_TOLERANCE_SECONDS ? 0
       : Math.max(-MAX_VIDEO_RATE_ADJUSTMENT, Math.min(MAX_VIDEO_RATE_ADJUSTMENT, diff * 0.25));
-    video.playbackRate = baseRate * (1 - adjustment);
-    audio.playbackRate = baseRate;
+    if (videoOwnsClock) {
+      video.playbackRate = baseRate;
+      audio.playbackRate = baseRate * (1 + adjustment);
+    } else {
+      video.playbackRate = baseRate * (1 - adjustment);
+      audio.playbackRate = baseRate;
+    }
   }
 
   listen(video, "play", () => {
