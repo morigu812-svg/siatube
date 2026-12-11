@@ -46,7 +46,8 @@ async function fetchReleaseText(url, accept, timeoutMs) {
   try {
     return await Promise.race([
       (async () => {
-        const response = await fetch(url, {
+        const releaseUrl=isStandaloneMusicEdition()?url+(url.includes("?")?"&":"?")+"refresh="+Date.now():url;
+        const response = await fetch(releaseUrl, {
           cache: "no-store", redirect: "follow",
           headers: { Accept: accept }, signal: controller.signal,
         });
