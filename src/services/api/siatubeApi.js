@@ -123,7 +123,7 @@ function booleanQuery(value) {
 
 function requestOptions(options = {}) {
   const result = {};
-  for (const key of ["timeout", "retries", "signal", "headers", "cache"]) {
+  for (const key of ["timeout", "retries", "signal", "headers", "cache", "onRequestState"]) {
     if (options[key] !== undefined) result[key] = options[key];
   }
   return result;
@@ -309,7 +309,7 @@ export function normalizeKazuProxyResponse(result, proxyUsed) {
       error: typeof envelope.error === "string" ? envelope.error : "Proxy request failed",
       ...(typeof envelope.code === "string" ? {code:envelope.code} : {}),
     };
-    normalized.retryAfter = normalized.retryAfter || envelope.retryAfter;
+    normalized.retryAfter = normalized.retryAfter ?? envelope.retryAfter;
   }
   const payload = normalized.payload;
   if (normalized.status === 200) {
@@ -350,6 +350,7 @@ async function performGet(url, options, proxyUrl, proxyTransport) {
       ok: proxyResponse.ok === true && status >= 200 && status < 300,
       status,
       payload,
+      retryAfter: proxyResponse.retryAfter ?? proxyResponse.data?.retryAfter ?? null,
       guardAction: null,
     };
   } else {
@@ -358,8 +359,8 @@ async function performGet(url, options, proxyUrl, proxyTransport) {
     let payload;
     try { payload = await readJson(response, redactGuardUrl(url)); }
     catch(error) {
-      if (Number(response.status)!==429) throw error;
-      payload = {code:"RATE_LIMITED"};
+      if (![429,503].includes(Number(response.status))) throw error;
+      payload = {code:Number(response.status)===429?"RATE_LIMITED":"HTTP_ERROR"};
     }
     result = {
       ok: response.ok,
@@ -450,7 +451,7 @@ function delay(ms, signal) {
 /**
  * Perform a GET request against the configured SiaTube origin and parse JSON.
  */
-const kazuApiTraffic = createKazuApiTraffic({sleep:delay,makeAbort:abortError});
+const kazuApiTraffic = createKazuApiTraffic({sleep:delay,makeAbort:abortError,minSpacing:300,cacheLimit:20});
 export function clearApiResponseCache() { kazuApiTraffic.clearCache(); }
 export async function getJson(path, options = {}) {
   let timeout=normalizeTimeout(options.timeout);
@@ -462,11 +463,11 @@ export async function getJson(path, options = {}) {
   const proxyTransport=requestProxyTransport(Boolean(proxyUrl)&&loadRequestProxyJsonp());
   const priority=/^\/api\/stream\/[A-Za-z0-9_-]{11}$/.test(path);
   const context={timeout,retries,url,safeUrl,proxyUrl,proxyTransport,priority};
-  const request=signal=>kazuGetJsonNetwork({...options,signal},context);
+  const request=(signal,onState=options.onRequestState)=>kazuGetJsonNetwork({...options,signal,onRequestState:onState},context);
   const ttl=kazuMetadataCacheTtl(path,options);
   if(!ttl)return request(options.signal);
   const key=JSON.stringify([url,proxyUrl,proxyTransport,timeout,retries,options.retries===0]);
-  return kazuApiTraffic.cached(key,ttl,request,options.signal);
+  return kazuApiTraffic.cached(key,ttl,request,options.signal,options.onRequestState);
 }
 
 async function kazuGetJsonNetwork(options, context) {
@@ -563,6 +564,7 @@ async function kazuGetJsonNetwork(options, context) {
       if (signal) signal.removeEventListener("abort", onExternalAbort);
     }
 
+    if ([401,403].includes(Number(lastError.status))) throw finalizeRequestError(lastError,proxyUrl,proxyTransport);
     if (kazuIsRateLimited(lastError)) {
       if (!lastError.retryable || rateRetries>=maxRateRetries) throw finalizeRequestError(lastError,proxyUrl,proxyTransport);
       rateRetries++;

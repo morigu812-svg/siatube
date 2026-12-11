@@ -43,3 +43,17 @@ test("playback requests have priority without increasing concurrent requests",as
  releaseA({ok:true});await a;await d;await c;releaseB({ok:true});await b;
  assert.deepEqual(order,["playback","metadata"]);
 });
+
+test("a permission denial is never rate limited, even with misleading code",async()=>{
+ const gate=createKazuApiTraffic({now:()=>0,sleep:async()=>assert.fail("unexpected wait"),makeAbort:abort});
+ await gate.run(async()=>({status:403,payload:{code:"RATE_LIMITED"},retryAfter:30}));
+ assert.equal(gate.remaining(),0);
+});
+test("temporary service unavailability respects Retry-After and pacing",async()=>{
+ let now=0;const starts=[];const gate=createKazuApiTraffic({now:()=>now,sleep:async ms=>{now+=ms},makeAbort:abort,minSpacing:300});
+ await gate.run(async()=>{starts.push(now);return {status:503,retryAfter:8}});
+ await gate.run(async()=>{starts.push(now);return {ok:true}});
+ await gate.run(async()=>{starts.push(now);return {ok:true}});
+ assert.deepEqual(starts,[0,8000,8300]);
+ assert.equal(kazuMetadataCacheTtl("/api/channel/UCexample"),180000);
+});
