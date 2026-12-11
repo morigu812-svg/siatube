@@ -13,3 +13,11 @@ test("mobile navigation has exactly Home, Popular, AI playlist, BGM and History"
  const menu=find(render("",""));
  assert.deepEqual(menu.children.map(n=>n.children[1].children),["ホーム","人気","AIリスト","BGM","履歴"]);
 });
+
+test("the same player key and stable host persist across music navigation",()=>{
+ const vm={...view.data(),query:"",section:"ai",videoId:rows[0].id,rows,activeTrack:rows[0],activeQueue:rows,activeIsAi:true};
+ for(const [k,v] of Object.entries(view.computed))Object.defineProperty(vm,k,{get:()=>v.call(vm)});
+ const find=(n,p)=>!n||typeof n!=="object"?null:p(n)?n:(Array.isArray(n.children)?n.children:[]).map(child=>find(child,p)).find(Boolean)||null;
+ const full=view.render.call(vm);vm.section="history";vm.query="";vm.videoId="";vm.rows=[];const mini=view.render.call(vm);
+ for(const n of [full,mini]){assert.equal(find(n,x=>x.type==="PLAYER").props.key,rows[0].id);assert.ok(find(n,x=>x.props?.key==="persistent-music-player"));}
+});

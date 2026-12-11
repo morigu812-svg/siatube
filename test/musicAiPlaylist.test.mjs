@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {parseMusicPreferences,generateMusicPlaylist,createKazuMusicView} from "../src/services/media/musicMode.js";
-const mv=(id,title,channel)=>({id,title:title+" Official Music Video",channelName:channel});
+const mv=(id,title,channel)=>({id,title:title+" Official Music Video",channelName:channel,viewCount:2000000});
 const a=mv("aaaaaaaaaaa","First","Artist A");
 const b=mv("bbbbbbbbbbb","Second","Artist A");
 const c=mv("ccccccccccc","Third","Artist B");
@@ -34,8 +34,15 @@ test("abort stops generation",async()=>{
 });
 test("playlist navigation advances only within the selected list",()=>{
   const view=createKazuMusicView(()=>{},()=>{},()=>{},"PLAYER");
-  const vm={section:"ai",videoId:b.id,rows:[a,b,c],select:row=>{vm.next=row.id}};
-  view.methods.moveAiTrack.call(vm,1,b.id);assert.equal(vm.next,c.id);
-  view.methods.moveAiTrack.call(vm,-1,b.id);assert.equal(vm.next,a.id);
-  vm.next=null;view.methods.moveAiTrack.call(vm,1,a.id);assert.equal(vm.next,null);
+  const vm={section:"history",videoId:"",activeIsAi:true,activeTrack:b,activeQueue:[a,b,c]};
+  view.methods.moveAiTrack.call(vm,1,b.id);assert.equal(vm.activeTrack.id,c.id);
+  view.methods.moveAiTrack.call(vm,-1,c.id);assert.equal(vm.activeTrack.id,b.id);
+  view.methods.moveAiTrack.call(vm,1,a.id);assert.equal(vm.activeTrack.id,b.id);
+});
+
+test("AI playlist excludes unpopular and unknown counts in search and related results",async()=>{
+ const low={...b,viewCount:999999};const unknown={...c,viewCount:undefined};const popular={...d,viewCount:undefined,viewCounts:{short:"120万回視聴"}};
+ const result=await generateMusicPlaylist("Artist A",{search:async()=>[low,unknown,a],fetchVideo:async()=>({relatedVideos:[low,unknown,popular]})});
+ assert.deepEqual(result.rows.map(row=>row.id),[a.id,d.id]);
+ assert.ok(result.rows.every(row=>row.viewCount>=1000000));
 });

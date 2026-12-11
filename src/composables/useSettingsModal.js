@@ -1,46 +1,19 @@
-import { onBeforeUnmount, provide, ref, watch } from "vue";
-
-const STORAGE_KEY = "settingsModalOpen";
+import { onBeforeUnmount, provide, ref } from "vue";
 
 export function useSettingsModal() {
-  // A new page always starts with the settings dialog closed.
   const isOpen = ref(false);
   const hasOpened = ref(false);
-
-  function openSettingsModal() {
-    isOpen.value = true;
+  // Dialog visibility belongs to this tab only; never synchronize via localStorage.
+  function apply(value) {
+    if (value) hasOpened.value = true;
+    isOpen.value = value;
+    try { document.body.classList.toggle("settings-modal-open", value); } catch {}
   }
-
-  function closeSettingsModal() {
-    isOpen.value = false;
-  }
-
-  watch(isOpen, (value) => {
-    if(value)hasOpened.value=true;
-    try {
-      localStorage.setItem(STORAGE_KEY, value ? "true" : "false");
-    } catch (error) {
-      console.warn("Failed to save the settings dialog state", error);
-    }
-    try {
-      document.body.classList.toggle("settings-modal-open", value);
-    } catch {}
-  });
-
-  function handleStorage(event) {
-    if (event?.key === STORAGE_KEY) {
-      isOpen.value = event.newValue === "true";
-    }
-  }
-
-  window.addEventListener("storage", handleStorage);
+  function openSettingsModal() { apply(true); }
+  function closeSettingsModal() { apply(false); }
   onBeforeUnmount(() => {
-    window.removeEventListener("storage", handleStorage);
-    try {
-      document.body.classList.remove("settings-modal-open");
-    } catch {}
+    try { document.body.classList.remove("settings-modal-open"); } catch {}
   });
-
   const settingsModal = { isOpen, hasOpened, openSettingsModal, closeSettingsModal };
   provide("settingsModal", settingsModal);
   return settingsModal;

@@ -2,7 +2,7 @@
   <HeaderSearch
     :class="{ 'watch-header': route.path === '/watch' }"
     @search="onSearch"
-    @open-settings="openSettingsModal"
+    @open-settings="openMusicSettings"
     @toggle-dark-mode="toggleDarkMode"
     @toggle-sidebar="handleToggleSidebar"
     :sidebar-open="sidebarOpen"
@@ -100,6 +100,11 @@ const {
   temporaryUpdateError,
   useLatestVersionTemporarily,
 } = useAppNotifications(openSettingsModal);
+
+function openMusicSettings() {
+  try { document.activeElement?.blur(); window.dispatchEvent(new Event("kazu-music-close-menu")); } catch {}
+  openSettingsModal();
+}
 
 function onSearch(keyword) {
   if (!keyword || !keyword.trim()) return;

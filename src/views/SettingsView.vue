@@ -510,22 +510,7 @@ onMounted(() => {
 });
 
 // computed boolean for template v-if — explicitly unwrap the ref value
-const modalIsOpen = computed(() => {
-  try {
-    if (
-      settingsModal &&
-      settingsModal.isOpen &&
-      typeof settingsModal.isOpen.value !== "undefined"
-    ) {
-      return !!settingsModal.isOpen.value;
-    }
-    // Fallback to localStorage if injected ref is missing
-    const stored = localStorage.getItem("settingsModalOpen");
-    return stored === "true";
-  } catch (e) {
-    return false;
-  }
-});
+const modalIsOpen = computed(() => !!settingsModal?.isOpen?.value);
 
 const requestProxyUrlError = computed(() => {
   if (!requestProxyUrl.value.trim()) return "";
