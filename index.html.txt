@@ -125,6 +125,6 @@ RESULTING FROM THE USE OF THIS SOFTWARE.
       <p>Kazu Tube for LINK BASEを利用するにはJavaScriptを有効にしてください。</p>
     </noscript>
 
-    <script type="module" crossorigin src="./assets/index-v2292-mp4-buffer-stability.js"></script>
+    <script type="module" crossorigin src="./assets/index-v2293-mp4-audio-master.js"></script>
   </body>
 </html>

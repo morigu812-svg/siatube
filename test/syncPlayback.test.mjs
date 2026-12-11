@@ -285,111 +285,56 @@ test("a timeupdate before the queued user pause event cannot restart playback", 
   assert.equal(video.plays, 1);
 });
 
-test("MP4 small drift adjusts the audio without changing the visible playback rate", async (t) => {
-  const { video, audio, controller } = harness(t, { clockOwner: "video" });
-  controller.play();
-  await flush();
-  video.time = 10.3;
-  audio.time = 10;
-  t.mock.timers.tick(100);
-  assert.equal(video.playbackRate, 1);
-  assert.ok(audio.playbackRate > 1 && audio.playbackRate <= 1.04);
-  assert.deepEqual(video.seeks, []);
-});
-
-test("MP4 sustained drift never rewinds the native video timeline", async (t) => {
-  const { video, audio, controller } = harness(t, { clockOwner: "video" });
-  controller.play();
-  await flush();
-  video.time = 42;
-  audio.time = 40;
-  for (let i = 0; i < 10; i++) { t.mock.timers.tick(100); await flush(); }
-  assert.equal(video.currentTime, 42);
-  assert.deepEqual(video.seeks, []);
-  assert.equal(audio.currentTime, 42);
-  assert.deepEqual(audio.seeks, [42]);
-  video.currentTime = 60;
-  await flush();
-  assert.equal(audio.currentTime, 60);
-  assert.equal(controller.wantsPlay, true);
-  assert.deepEqual(video.seeks, [60]);
-});
-
-test("MP4 audio ending slightly early at low readyState does not freeze the video", async (t) => {
-  const { video, audio, controller } = harness(t, { clockOwner: "video" });
-  controller.play();
-  await flush();
-  video.time = 119.9;
-  audio.time = 119.8;
-  audio.ended = true;
-  audio.paused = true;
-  audio.readyState = 2;
-  audio.dispatchEvent(new Event("pause"));
-  t.mock.timers.tick(100);
-  assert.equal(controller.wantsPlay, true);
-  assert.equal(video.paused, false);
-  assert.deepEqual(video.seeks, []);
-});
-
-test("paired MP4 ignores brief readiness oscillations without repeatedly playing", async (t) => {
-  const { video, audio, controller } = harness(t, { clockOwner: "video" });
-  controller.play();
-  await flush();
-  for (let i = 0; i < 5; i++) {
-    audio.readyState = 2;
-    audio.dispatchEvent(new Event("waiting"));
-    t.mock.timers.tick(100);
-    audio.readyState = 3;
-    audio.dispatchEvent(new Event("canplay"));
-    t.mock.timers.tick(100);
-    await flush();
+test("MP4 keeps sound continuous when silent video temporarily buffers", async (t) => {
+  const { video, audio, controller } = harness(t, { clockOwner: "mp4" });
+  controller.play(); await flush();
+  for (let i=0;i<20;i++) {
+    video.readyState=i%2?3:2; audio.time+=0.15;
+    t.mock.timers.tick(150); await flush();
   }
-  assert.equal(video.paused, false);
-  assert.equal(audio.paused, false);
-  assert.equal(video.plays, 1);
-  assert.equal(audio.plays, 1);
+  assert.equal(audio.paused,false); assert.equal(audio.plays,1);
+  assert.equal(audio.playbackRate,1); assert.deepEqual(audio.seeks,[]);
 });
-
-test("paired MP4 resumes only after stable readiness and contiguous buffering", async (t) => {
-  const { video, audio, controller } = harness(t, { clockOwner: "video" });
-  video.buffered = { length: 1, start: () => 0, end: () => 120 };
-  audio.buffered = { length: 1, start: () => 0, end: () => 0.2 };
-  controller.play();
-  await flush();
-  audio.readyState = 2;
-  audio.dispatchEvent(new Event("waiting"));
-  for (let i = 0; i < 4; i++) { t.mock.timers.tick(100); await flush(); }
-  assert.equal(video.paused, true);
-  assert.equal(audio.paused, true);
-  assert.equal(controller.wantsPlay, true);
-  audio.readyState = 3;
-  audio.dispatchEvent(new Event("canplay"));
-  for (let i = 0; i < 8; i++) { t.mock.timers.tick(100); await flush(); }
-  assert.equal(video.paused, true);
-  assert.equal(audio.paused, true);
-  audio.buffered = { length: 1, start: () => 0, end: () => 3 };
-  audio.dispatchEvent(new Event("progress"));
-  await flush();
-  assert.equal(video.paused, false);
-  assert.equal(audio.paused, false);
-  assert.equal(video.plays, 2);
-  assert.equal(audio.plays, 2);
+test("MP4 never rewinds video or seeks audio for automatic drift", async (t) => {
+  const { video, audio, controller } = harness(t, { clockOwner: "mp4" });
+  controller.play(); await flush();
+  video.time=12; audio.time=10;
+  t.mock.timers.tick(150); await flush();
+  assert.equal(video.paused,true); assert.equal(audio.paused,false);
+  for(let i=0;i<15;i++){audio.time+=0.15;t.mock.timers.tick(150);await flush();}
+  assert.equal(video.paused,false); assert.equal(video.plays,2);
+  assert.deepEqual(audio.seeks,[]); assert.deepEqual(video.seeks,[]);
+  assert.equal(audio.playbackRate,1);
 });
-
-test("paired MP4 never resumes a manual pause during a short buffer stall", async (t) => {
-  const { video, audio, controller } = harness(t, { clockOwner: "video" });
-  controller.play();
-  await flush();
-  audio.readyState = 2;
-  audio.dispatchEvent(new Event("waiting"));
-  video.pause();
-  await flush();
-  audio.readyState = 4;
-  audio.dispatchEvent(new Event("canplay"));
-  t.mock.timers.tick(5000);
-  await flush();
-  assert.equal(controller.wantsPlay, false);
-  assert.equal(video.paused, true);
-  assert.equal(audio.paused, true);
-  assert.equal(video.plays, 1);
+test("MP4 forward video catch-up never modifies the audio clock", async (t) => {
+  const { video, audio, controller } = harness(t, { clockOwner: "mp4" });
+  video.buffered={length:1,start:()=>0,end:()=>120};
+  controller.play(); await flush();
+  video.time=10;audio.time=12;
+  for(let i=0;i<5;i++){audio.time+=0.15;t.mock.timers.tick(150);await flush();}
+  assert.equal(video.seeks.length,1);assert.ok(video.seeks[0]>10);
+  assert.deepEqual(audio.seeks,[]);assert.equal(audio.playbackRate,1);
+});
+test("MP4 user seeking updates audio once and preserves play intent", async (t) => {
+  const { video, audio, controller } = harness(t, { clockOwner: "mp4" });
+  controller.play(); await flush();
+  video.currentTime=60; await flush();
+  assert.deepEqual(audio.seeks,[60]);assert.equal(controller.wantsPlay,true);
+  audio.time=60.15;t.mock.timers.tick(150);await flush();
+  assert.equal(video.paused,false);assert.equal(audio.paused,false);
+});
+test("MP4 unexpected audio pause stops video without an automatic retry loop", async(t)=>{
+  const {video,audio,controller,errors}=harness(t,{clockOwner:"mp4"});
+  controller.play();await flush();audio.pause();await flush();
+  assert.equal(controller.wantsPlay,false);assert.equal(video.paused,true);
+  t.mock.timers.tick(5000);await flush();assert.equal(audio.plays,1);
+  assert.equal(errors.length,1);
+});
+test("MP4 video ending does not truncate a still-playing song",async(t)=>{
+  const {video,audio,controller}=harness(t,{clockOwner:"mp4"});
+  controller.play();await flush();
+  video.ended=true;video.paused=true;video.dispatchEvent(new Event("pause"));video.dispatchEvent(new Event("ended"));
+  assert.equal(controller.wantsPlay,true);assert.equal(audio.paused,false);
+  audio.ended=true;audio.dispatchEvent(new Event("ended"));
+  assert.equal(controller.wantsPlay,false);
 });

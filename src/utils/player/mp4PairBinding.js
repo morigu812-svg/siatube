@@ -1,8 +1,9 @@
 export function createMp4PairBinding({
   video, audio, videoUrl, audioUrl, createSyncPlayback, isCurrent,
-  onEvent, getPercent, autoplay = true,
+  onEvent, getPercent, autoplay = true, onEnded = () => {},
 }) {
-  let disposed = false, controller = null;
+  let disposed = false, controller = null, finished = false;
+  let audioStarted = false, lastAudioPosition = 0;
   let baseRate = Number(video.playbackRate) || 1;
   const cleanups = [];
   const valid = () => !disposed && isCurrent();
@@ -18,7 +19,11 @@ export function createMp4PairBinding({
   }
   function inspect() {
     if (!valid() || !controller) return;
-    if (bothPlaying()) emit("playing");
+    const position = Number(audio.currentTime) || 0;
+    if (position > lastAudioPosition + 0.005 && !audio.paused && !audio.seeking) audioStarted = true;
+    lastAudioPosition = position;
+    const audible = audioStarted && !audio.paused && !audio.seeking && !audio.ended && audio.readyState >= 3;
+    if (bothPlaying() || audible) emit("playing");
     else if (controller.wantsPlay) {
       if (video.seeking || audio.seeking || video.readyState < 3 || audio.readyState < 3 ||
           video.paused || audio.paused) emit("waiting");
@@ -32,13 +37,16 @@ export function createMp4PairBinding({
     for (const type of ["loadedmetadata","progress","canplay","playing","timeupdate","seeked","waiting","stalled"]) {
       listen(media,type,() => {
         if (!valid()) return;
+        if (media === audio && type === "playing") audioStarted = true;
         if (type === "loadedmetadata" || type === "progress") emit(type === "progress" ? "progress" : "metadata");
         inspect();
       });
     }
   }
   listen(audio,"ended",() => {
-    if (Number.isFinite(video.duration) && video.duration-video.currentTime > 2) emit("error");
+    if (!valid() || finished || !audio.ended) return;
+    finished = true;
+    onEnded();
   });
   listen(video,"ratechange",() => {
     if (!valid() || !controller) return;
@@ -56,8 +64,8 @@ export function createMp4PairBinding({
   try {
     controller = createSyncPlayback({
       video,audio,videoSources:[{url:videoUrl}],audioSources:{url:audioUrl},
-      playbackRate:baseRate,clockOwner:"video",
-      onPlaybackIntent(playing) { emit(playing ? "play" : "pause"); },
+      playbackRate:baseRate,clockOwner:"mp4",
+      onPlaybackIntent(playing) { if (playing) finished = false; emit(playing ? "play" : "pause"); },
       onPlayError(error) {
         if (error?.name === "NotAllowedError") emit("manual");
         else if (error?.name !== "AbortError") emit("error");

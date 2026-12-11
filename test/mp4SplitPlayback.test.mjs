@@ -126,3 +126,15 @@ test("pair uses a shared controller, reports actual readiness, and disposes both
   binding.dispose();assert.equal(disposed,true);
   const count=events.length;audio.dispatchEvent(new Event("error"));assert.equal(events.length,count);
 });
+test("split MP4 uses audio completion, not the silent video's end event",()=>{
+  class Media extends EventTarget{
+    constructor(){super();Object.assign(this,{readyState:3,paused:false,seeking:false,ended:false,duration:120,currentTime:0,playbackRate:1});}
+  }
+  const video=new Media(),audio=new Media();let completed=0;let config;
+  const binding=createMp4PairBinding({video,audio,videoUrl:url("v.mp4"),audioUrl:url("a.m4a"),isCurrent:()=>true,getPercent:()=>null,onEvent(){},onEnded(){completed++},
+    createSyncPlayback:opts=>{config=opts;return{play(){},dispose(){},setPlaybackRate(){},wantsPlay:true}}});
+  assert.equal(config.clockOwner,"mp4");
+  video.ended=true;video.dispatchEvent(new Event("ended"));assert.equal(completed,0);
+  audio.ended=true;audio.dispatchEvent(new Event("ended"));audio.dispatchEvent(new Event("ended"));assert.equal(completed,1);
+  binding.dispose();
+});

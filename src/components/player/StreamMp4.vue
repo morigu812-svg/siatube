@@ -2,7 +2,7 @@
   <div style="position:relative;aspect-ratio:16/9;background:#000;color:#fff;display:grid;place-items:center;overflow:hidden">
     <PlayerLoading v-if="state.phase === 'request'">
       <span style="position:relative;z-index:2;color:#fff;font-size:15px;font-weight:600;text-align:center">MP4（{{ quality === "auto" ? "自動" : quality }}）配信URLを取得中… {{ state.elapsed }}秒</span>
-      <small style="color:#fff;text-align:center">{{ kazuMp4RequestLabel(state.requestPhase) }}・v2.2.92</small>
+      <small style="color:#fff;text-align:center">{{ kazuMp4RequestLabel(state.requestPhase) }}・v2.2.93</small>
       <button type="button" style="pointer-events:auto;border:1px solid #ffffff70;background:#fff;color:#111;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer" @click="retry">取得し直す</button>
     </PlayerLoading>
     <div v-else-if="state.phase === 'error'" role="alert" style="padding:16px;text-align:center">
@@ -56,8 +56,8 @@ const emit = defineEmits(["ended", "play-autoplay-candidate", "autoplay-no-suita
 const state = ref({phase:"request", key:0, src:"", audioSrc:"", error:"", elapsed:0, percent:null, index:0, count:0, hasPlayed:false});
 const player = ref(null);
 const audioPlayer = ref(null);
-let pair = null;
-function disposePair() { const previous = pair; pair = null; previous?.dispose(); }
+let pair = null, pairIdentity = null;
+function disposePair() { const previous = pair; pair = null; pairIdentity = null; previous?.dispose(); }
 const refresh = ref(0);
 const quality = ref(loadMp4Quality());
 const session = createMp4PlaybackSession({
@@ -79,11 +79,12 @@ watch([() => props.videoId, refresh], ([id], _previous, onCleanup) => {
   }, 500);
   onCleanup(() => { clearInterval(timer); disposePair(); session.cancel(); });
 }, {immediate:true});
-watch([() => state.value.key, player, audioPlayer], ([key,video,audio], _old, onCleanup) => {
-  disposePair();
+watch([() => state.value.key, player, audioPlayer], ([key,video,audio]) => {
   if (!state.value.audioSrc || !video || !audio ||
       Number(video.getAttribute("data-mp4-key")) !== key ||
       Number(audio.getAttribute("data-mp4-key")) !== key) return;
+  if (pair && pairIdentity?.key === key && pairIdentity.video === video && pairIdentity.audio === audio) return;
+  disposePair();
   const isCurrent = () => state.value.key === key && !!state.value.audioSrc && player.value === video && audioPlayer.value === audio;
   const getPercent = () => {
     const v = getMp4BufferedPercent(video,true), a = getMp4BufferedPercent(audio,true);
@@ -92,11 +93,11 @@ watch([() => state.value.key, player, audioPlayer], ([key,video,audio], _old, on
   try {
     const binding = createMp4PairBinding({
       video,audio,videoUrl:state.value.src,audioUrl:state.value.audioSrc,createSyncPlayback,isCurrent,getPercent,
-      onEvent: (type,percent) => session.event(key,type,percent),autoplay:loadAutoplay(),
+      onEvent: (type,percent) => session.event(key,type,percent),autoplay:loadAutoplay(),onEnded:()=>{if(isCurrent())finishPlayback();},
     });
     if (!isCurrent()) { binding.dispose(); return; }
     pair = binding;
-    onCleanup(() => { if (pair === binding) disposePair(); else binding.dispose(); });
+    pairIdentity = {key,video,audio};
     if (loadAutoplay()) binding.play();
     else binding.inspect();
   } catch {
@@ -164,7 +165,11 @@ function mediaCanPlay(event) {
   if (state.value.phase === "manual") { mediaUpdate(event); return; }
   mediaReady(event);
 }
-function ended() {
+function ended(event) {
+  if (!current(event) || state.value.audioSrc) return;
+  finishPlayback();
+}
+function finishPlayback() {
   pushToAutoplayHistory(props.videoId);
   emit("ended");
   if (!loadAutoplay() || !window.__autoplayDurationFilter?.enabled) return;
