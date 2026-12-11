@@ -651,3 +651,38 @@ test("final JSONP load errors report the JSONP proxy transport", async (t) => {
     },
   );
 });
+
+test("KazuMusic discards transient response caches on HTTP denial without automatic retry", async (t) => {
+  clearStreamCache();
+  clearApiResponseCache();
+  const originalFetch = globalThis.fetch;
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { documentElement: { getAttribute: (name) => name === "data-kazu-edition" ? "music" : null } },
+  });
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 3) return jsonResponse({error: "Forbidden", code: "FORBIDDEN"}, {status:403});
+    return jsonResponse({items: [], streams: {muxed: []}});
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalDocument) Object.defineProperty(globalThis, "document", originalDocument);
+    else delete globalThis.document;
+    clearStreamCache();
+    clearApiResponseCache();
+  });
+  await suggest("cache-probe");
+  await stream("dQw4w9WgXcQ");
+  await suggest("cache-probe");
+  await stream("dQw4w9WgXcQ");
+  assert.equal(calls, 2);
+  await assert.rejects(suggest("denial-probe"), (error) => error.status === 403 && error.retryable === false);
+  assert.equal(calls, 3, "A denied request must not automatically retry");
+  // Separate user-initiated operations use fresh successful-response data.
+  await suggest("cache-probe");
+  await stream("dQw4w9WgXcQ");
+  assert.equal(calls, 5);
+});
