@@ -38,9 +38,9 @@
       aria-label="トップページへ戻る"
     >
       <span class="brand-play-icon" aria-hidden="true"></span>
-      <span class="brand-name"><span class="brand-main">{{ $route.path === '/music' ? 'KazuTubeMusic' : 'Kazu Tube' }}</span><small>for LINK BASE</small></span>
+      <span class="brand-name"><span class="brand-main">{{ $route.path === '/music' ? 'KazuMusic' : 'Kazu Tube' }}</span><small>for LINK BASE</small></span>
     </button>
-    <a v-if="!standaloneMusic" class="kazu-music-header-action" href="https://script.google.com/macros/s/AKfycbwtumg4suF9CifsEX_KpxaHX1CjPoAEBH8Rf7OZSDitE52NNZOGw6-MdiH-zKK3Kcsd/exec" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid var(--border-color);border-radius:999px;background:var(--bg-secondary);color:var(--text-primary);padding:8px 10px;min-height:40px;box-sizing:border-box;font-size:12px;font-weight:600;white-space:nowrap;text-decoration:none;cursor:pointer" aria-label="KazuTubeMusicを新しいタブで開く">♫ KazuTubeMusic</a>
+    <a v-if="!standaloneMusic" class="kazu-music-header-action" href="https://script.google.com/macros/s/AKfycbwtumg4suF9CifsEX_KpxaHX1CjPoAEBH8Rf7OZSDitE52NNZOGw6-MdiH-zKK3Kcsd/exec" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid var(--border-color);border-radius:999px;background:var(--bg-secondary);color:var(--text-primary);padding:8px 10px;min-height:40px;box-sizing:border-box;font-size:12px;font-weight:600;white-space:nowrap;text-decoration:none;cursor:pointer" aria-label="KazuMusicを新しいタブで開く">♫ KazuMusic</a>
     <button v-else class="kazu-music-header-action" type="button" style="flex-shrink:0;border:1px solid var(--border-color);border-radius:999px;background:var(--bg-secondary);color:var(--text-primary);padding:8px 10px;min-height:40px;font-size:12px;cursor:pointer" aria-label="設定" @click="emit('open-settings')">⚙ 設定</button>
     <form
       @submit.prevent="submitSearch"

@@ -30,12 +30,12 @@ const moduleStart=html.indexOf('<script type="module">');
 const split=moduleStart<0?html.length:moduleStart;
 const markup=html.slice(0,split)
   .replace(/<html\b([^>]*)>/i,'<html$1 data-kazu-edition="music">')
-  .replace(/<title>[\s\S]*?<\/title>/i,'<title>KazuTubeMusic</title>')
-  .replace(/Kazu Tube for LINK BASE/g,'KazuTubeMusic')
-  .replace(/Kazu Tube <small>for LINK BASE<\/small>/g,'KazuTubeMusic <small>for LINK BASE</small>')
+  .replace(/<title>[\s\S]*?<\/title>/i,'<title>KazuMusic</title>')
+  .replace(/Kazu Tube for LINK BASE/g,'KazuMusic')
+  .replace(/Kazu Tube <small>for LINK BASE<\/small>/g,'KazuMusic <small>for LINK BASE</small>')
   .replace(/(<meta\s+name="description"\s+content=")[^"]*(")/i,'$1ミュージックビデオ専用の音楽動画サービス。$2')
-  .replace(/(<meta\s+name="keywords"\s+content=")[^"]*(")/i,'$1KazuTubeMusic, ミュージックビデオ, MV$2')
-  .replace(/(<meta\s+(?:property|name)="(?:og|twitter):title"\s+content=")[^"]*(")/gi,'$1KazuTubeMusic$2')
+  .replace(/(<meta\s+name="keywords"\s+content=")[^"]*(")/i,'$1KazuMusic, ミュージックビデオ, MV$2')
+  .replace(/(<meta\s+(?:property|name)="(?:og|twitter):title"\s+content=")[^"]*(")/gi,'$1KazuMusic$2')
   .replace(/(<meta\s+(?:property|name)="(?:og|twitter):description"\s+content=")[^"]*(")/gi,'$1ミュージックビデオ専用の音楽動画サービス。$2')
   .replace(/("description":\s*")[^"]*(")/i,'$1ミュージックビデオ専用の音楽動画サービス。$2');
 const musicHtml=markup+html.slice(split);

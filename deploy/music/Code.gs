@@ -18,13 +18,13 @@ function doGet() {
     }
 
     return HtmlService.createHtmlOutput(html)
-      .setTitle('KazuTubeMusic')
+      .setTitle('KazuMusic')
       .addMetaTag('viewport', 'width=device-width, initial-scale=1')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   } catch (error) {
     console.error(error);
     return HtmlService.createHtmlOutput(
-      '<h2>KazuTubeMusic</h2><p>読み込みに失敗しました。ページを再読み込みしてください。</p>'
-    ).setTitle('KazuTubeMusic').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+      '<h2>KazuMusic</h2><p>読み込みに失敗しました。ページを再読み込みしてください。</p>'
+    ).setTitle('KazuMusic').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
 }

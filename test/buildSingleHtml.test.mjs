@@ -23,7 +23,7 @@ test("single HTML build inlines local assets and preserves external script and s
     '<link rel="stylesheet" href="//cdn.example/theme.css" media="screen">',
     '<link rel="stylesheet" href="https://cdn.example/fonts.css" crossorigin="anonymous">',
   ];
-  const html = `<!doctype html><html><head>
+  const html = `<!doctype html><html><head><title>Kazu Tube for LINK BASE</title>
 <link rel="stylesheet" crossorigin href="./assets/app.css">
 ${externalTags.join("\n")}
 </head><body><div id="app"></div>
@@ -47,6 +47,8 @@ ${externalTags.join("\n")}
   assert.ok(output.includes('<div id="app"></div>'));
   const music = await readFile(join(dist, "kazutube-music-full.html.txt"), "utf8");
   assert.ok(music.includes('<html data-kazu-edition="music">'));
+  assert.ok(music.includes('<title>KazuMusic</title>'));
+  assert.ok(!music.includes('KazuTubeMusic'));
   assert.ok(music.includes('<script type="module">console.log("<\\/script>");</script>'));
   assert.equal(await readFile(join(dist, "index.html"), "utf8"), html);
 });
