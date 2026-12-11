@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {kazuDiagnosticRecord,kazuDiagnosticApiOperation,kazuDiagnosticPage,kazuDiagnosticVueContext} from "../src/services/diagnostics/errorReporter.js";
 test("privacy and canonical HTTP status",()=>{
  const event=kazuDiagnosticRecord({code:"HTTP_ERROR",status:403,message:"secret"},{operation:"search",page:"search",transport:"jsonp"});
- assert.deepEqual(event,{version:"2.2.76",page:"search",operation:"search",code:"HTTP_ERROR",status:403,transport:"jsonp",count:1});
+ assert.deepEqual(event,{version:"2.2.96",page:"search",operation:"search",code:"HTTP_ERROR",status:403,transport:"jsonp",count:1});
  assert.equal(kazuDiagnosticApiOperation("https://x.test/api/video/private?q=secret"),"video");
  assert.equal(kazuDiagnosticRecord({name:"AbortError"}),null);
  const row=new Function(readFileSync(new URL("../deploy/error-logger/Code.gs",import.meta.url),"utf8")+";return kazuLogRow;")();
@@ -42,4 +42,12 @@ test("route and component context are categorized without identifiers",()=>{
  assert.equal(kazuDiagnosticPage({path:"/music",query:{section:"history"}}),"history");
  assert.deepEqual(kazuDiagnosticVueContext({$options:{name:"SettingsView"}}),{page:"settings",operation:"vue"});
  assert.deepEqual(kazuDiagnosticVueContext({$:{type:{__name:"StreamMp4"}}}),{page:"watch",operation:"media"});
+});
+
+test("HTTP refusal retains the confirmed status without leaking unknown provider codes",()=>{
+ const details={operation:"stream",page:"watch",transport:"jsonp"};
+ assert.equal(kazuDiagnosticRecord({status:403,code:"unknown provider message"},details).code,"HTTP_ERROR");
+ assert.equal(kazuDiagnosticRecord({status:403,code:"private"},details).code,"private");
+ assert.equal(kazuDiagnosticRecord({status:403,code:"CHALLENGE_REQUIRED"},details).code,"CHALLENGE_REQUIRED");
+ assert.equal(kazuDiagnosticRecord({code:"Error"},details).code,"Error");
 });

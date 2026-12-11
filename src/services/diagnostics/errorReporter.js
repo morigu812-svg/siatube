@@ -1,4 +1,4 @@
-const KAZU_DIAGNOSTIC_VERSION="2.2.95";
+const KAZU_DIAGNOSTIC_VERSION="2.2.96";
 const KAZU_DIAG_PAGES=["home","search","watch","channel","playlist","subscriptions","playlists","history","settings","other"];
 const KAZU_DIAG_OPS=["search","suggest","video","stream","comments","channel","playlist","trending","guard","api","runtime","vue","media","test"];
 const KAZU_DIAG_CODES=["HTTP_ERROR","API_ERROR","SIATUBE_API_ERROR","NETWORK_ERROR","INVALID_JSON","TIMEOUT","RATE_LIMITED","CHALLENGE_REQUIRED","CHALLENGE_FAILED","VERIFY_FAILED","GUARD_NETWORK_ERROR","INVALID_VERIFY_RESPONSE","POW_FAILED","CHALLENGE_EXPIRED","INTERNAL_GUARD_ERROR","UNAVAILABLE","members_only","private","deleted","copyright_removed","account_terminated","unavailable","premiere_scheduled","TypeError","ReferenceError","SyntaxError","RangeError","SecurityError","NotSupportedError","Error","MEDIA_NETWORK","MEDIA_DECODE","MEDIA_UNSUPPORTED","MEDIA_ERROR","TEST"];
@@ -58,7 +58,10 @@ export function kazuDiagnosticVueContext(instance){
 export function kazuDiagnosticApiOperation(url){const segment=/^https?:\/\/[^/?#]+\/api\/([a-z_]+)(?:[/?#]|$)/i.exec(String(url||""))?.[1];return segment==="__guard"?"guard":kazuDiagEnum(segment,KAZU_DIAG_OPS,"api");}
 export function kazuDiagnosticRecord(error,{operation="runtime",transport="none",page=kazuDiagPage()}={}){
  if(error?.name==="AbortError"||["ABORTED","VALIDATION_ERROR"].includes(error?.code))return null;
- const status=Number(error?.status),code=kazuDiagEnum(error?.code,KAZU_DIAG_CODES,kazuDiagEnum(error?.name,KAZU_DIAG_CODES,"Error"));
+ const status=Number(error?.status);
+ let code=kazuDiagEnum(error?.code,KAZU_DIAG_CODES,kazuDiagEnum(error?.name,KAZU_DIAG_CODES,"Error"));
+ // Preserve confirmed HTTP failures and recognized authorization/video codes.
+ if([401,403].includes(status)&&["Error","API_ERROR","SIATUBE_API_ERROR"].includes(code))code="HTTP_ERROR";
  return {version:KAZU_DIAGNOSTIC_VERSION,page:kazuDiagEnum(page,KAZU_DIAG_PAGES,"other"),operation:kazuDiagEnum(operation,KAZU_DIAG_OPS,"runtime"),code,status:Number.isInteger(status)&&status>=400&&status<=599?status:0,transport:kazuDiagEnum(transport,KAZU_DIAG_TRANSPORTS,"none"),count:1};
 }
 async function kazuSendDiagnosticBatch(events){

@@ -15,7 +15,12 @@ export function kazuUserErrorMessage(error, operation="load"){
     return "短時間にアクセスが集中したため、配信元が通信を一時制限しています。"+(wait>0?"約"+wait+"秒以上":"少し時間を")+"おいて再試行してください。連続でボタンを押す必要はありません。";
   }
   if(/CHALLENGE|VERIFY|POW_FAILED/.test(code))return "接続の確認が完了しませんでした。ページを一度再読み込みし、改善しなければ利用権限や接続状況を運営者に確認してください。";
-  if(status===401||status===403||/UNAUTHORIZED|FORBIDDEN|DENIED/.test(code))return status===401?"配信元への接続認証が確認できません。ページを再読み込みし、必要な利用権限・ログイン状態を確認してください。続く場合は運営者へ連絡してください。":"配信元または接続先からアクセスが拒否されています。利用権限や接続先の状態を確認してください。許可されていない場合は別の公開動画を選んでください。";
+  if(status===401||status===403||/^(?:UNAUTHORIZED|FORBIDDEN|DENIED|ACCESS_DENIED|PERMISSION_DENIED)$/.test(code)){
+    const route=error?.proxyUsed===true?(error.proxyTransport==="jsonp"?"JSONP中継経由":"中継サーバー経由"):error?.proxyUsed===false?"APIへの直接接続":"接続処理";
+    const detail=status===401||status===403?"（"+status+"）":"";
+    if(status===401||code==="UNAUTHORIZED")return route+"の"+task+"取得で認証エラーが発生しました"+detail+"。利用権限・ログイン状態を確認し、続く場合は運営者へ連絡してください。";
+    return route+"の"+task+"取得が拒否されました"+detail+"。この応答だけでは中継・API側の拒否か動画の視聴制限かを特定できません。接続先の状態・利用権限を運営者に確認してください。";
+  }
   if(status===400||code==="VALIDATION_ERROR"||code==="YT_2")return "入力内容または動画の指定が正しくありません。曲名や歌手名を確認し、一覧から選び直してください。";
   if(code==="TIMEOUT"||code==="ABORTERROR"||status===408||status===504||/timed?\s*out|タイムアウト/i.test(raw))return task+"の取得に時間がかかっています。通信が安定していることを確認し、少し時間をおいて再試行してください。";
   if(code==="NOTALLOWEDERROR")return "ブラウザが自動再生を停止しました。再生ボタンを手動で押してください。";

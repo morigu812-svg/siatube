@@ -13,3 +13,13 @@ test("user error guide covers access, retry, playback and privacy without return
    assert.match(guide,expected);assert.doesNotMatch(guide,/secret|https:\/\//);
  }
 });
+
+test("403 via JSONP is a connection refusal, not a confirmed video restriction",()=>{
+ const result=kazuUserErrorMessage({status:403,code:"Error",proxyUsed:true,proxyTransport:"jsonp"},"play");
+ assert.match(result,/JSONP中継経由/);
+ assert.match(result,/403/);
+ assert.match(result,/特定できません/);
+ assert.match(kazuUserErrorMessage({status:403,code:"private",proxyUsed:true,proxyTransport:"jsonp"},"play"),/非公開/);
+ assert.match(kazuUserErrorMessage({status:403,code:"CHALLENGE_REQUIRED"},"play"),/接続の確認/);
+ assert.doesNotMatch(kazuUserErrorMessage({code:"NOT_DENIED"},"play"),/拒否/);
+});
