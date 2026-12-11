@@ -29,6 +29,10 @@
         <span class="sidebar-label">履歴</span>
       </router-link>
       
+      <router-link to="/downloads" class="sidebar-item" :class="{ active: isActive('/downloads') }">
+        <span class="sidebar-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg></span>
+        <span class="sidebar-label">ダウンロード</span>
+      </router-link>
       <button 
         type="button" 
         class="sidebar-item sidebar-button" 

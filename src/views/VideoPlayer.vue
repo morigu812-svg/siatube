@@ -14,6 +14,7 @@
         />
       </div>
 
+      <OfflineSaveButton :key="videoId" :videoId="videoId" :title="video?.title || ''" :author="video?.author?.name || ''" />
       <template v-if="video">
       <h1 class="video-title" ref="videoTitle">{{ title }}</h1>
       <div class="video-info channel-info">
@@ -552,9 +553,11 @@ import CollaboratorsPopup from "@/components/channel/CollaboratorsPopup.vue";
 import subscriptionManager from "@/services/storage/subscriptionManager.js";
 import { loadAutoplay, loadDefaultPlayback, saveDefaultPlayback } from "@/services/storage/settingsManager.js";
 import PlayerLoading from "@/components/player/PlayerLoading.vue";
+import OfflineSaveButton from "@/components/video/OfflineSaveButton.vue";
 
 export default {
   components: {
+    OfflineSaveButton,
     PlayerLoading,
     PlaylistComponent,
     Comment,

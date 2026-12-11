@@ -64,7 +64,7 @@ export function rankShorts(items,seen=new Set(),minimumViews=0){
     const id=String(item.videoId||reelId||urlId||item.id||"");
     if(explicit&&!["channel","playlist","post","live"].includes(type)&&/^[A-Za-z0-9_-]{11}$/.test(id)&&!seen.has(id)&&!item.isLive&&!item.isUpcoming&&!["live","upcoming"].includes(item.streamStatus)){
       const views=readShortsViews(item);
-      const record={id,title:shortsText(item.title)||"ショート",channel:shortsText(item.channelName||item.author?.name||item.author||item.channel),views};
+      const record={id,title:shortsText(item.title)||"ショート",channel:shortsText(item.channelName||item.author?.name||item.author||item.channel),views,searchText:[shortsText(item.description),shortsText(item.descriptionSnippet),shortsText(item.tags),shortsText(item.keywords),shortsText(item.overlayMetadata?.primaryText)].filter(Boolean).join(" ")};
       if(views>=minimum&&(!candidates.has(id)||candidates.get(id).views<views))candidates.set(id,record);
     }
     for(const key of ["items","contents","sections","results","videos"])if(Array.isArray(item[key]))collect(item[key],explicit,depth+1);
@@ -117,4 +117,19 @@ export async function qualifyShorts(candidates,minimum,readVideo,cache,budget,si
     if(accepted.length>=3)break;
   }
   return accepted.sort((a,b)=>b.views-a.views);
+}
+
+
+export function normalizeShortsKeyword(value){
+  return String(value??"").normalize("NFKC").trim().replace(/\s+/g," ").slice(0,120);
+}
+export function shortsQueriesFor(keyword){
+  const text=normalizeShortsKeyword(keyword);
+  return text?[text+" #shorts",text+" ショート",text]:["人気 ショート #shorts","急上昇 ショート #shorts","#shorts","面白い ショート"];
+}
+export function matchesShortsKeyword(item,keyword){
+  const terms=normalizeShortsKeyword(keyword).toLowerCase().split(/\s+/).filter(Boolean);
+  if(!terms.length)return true;
+  const haystack=[item.title,item.channel,item.searchText].filter(Boolean).join(" ").normalize("NFKC").toLowerCase();
+  return terms.every(term=>haystack.includes(term));
 }

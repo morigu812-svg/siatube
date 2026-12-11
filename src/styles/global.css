@@ -140,3 +140,25 @@ body {
 .shorts-stage .player-host,.shorts-stage .player-host iframe {width:100%;height:100%;}
 .shorts-stage .player-loading {width:100%;height:100%;aspect-ratio:auto;}
 @media (max-width:789px){.shorts-controls{right:4px;top:auto;bottom:12px;transform:none}}
+
+
+/* Topic controls stay outside the scroll-snap region. */
+.shorts-topic-header{flex:none;display:flex;justify-content:center;padding:5px 8px;min-width:0;box-sizing:border-box}
+.shorts-topic-form{display:flex;gap:6px;width:min(100%,520px);align-items:center;height:36px}
+.shorts-topic-form input{flex:1;min-width:0;width:0;font:inherit;color:var(--text-primary);background:var(--bg-primary);border:1px solid var(--border-color);border-radius:18px;padding:7px 12px;box-sizing:border-box}
+.shorts-topic-form button,.offline-action{font:inherit;color:var(--text-primary);background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:10px;padding:7px 12px;cursor:pointer}
+.shorts-topic-form button{flex:none}
+.shorts-stage{width:min(100%,calc((var(--shorts-height) - 46px)*.5625))}
+.offline-save{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;margin:6px 0}
+.offline-status,.offline-help,.offline-row small,.offline-library-header small{color:var(--text-secondary);font-size:12px}
+.offline-library{max-width:1000px;margin:0 auto;padding:16px;box-sizing:border-box}
+.offline-library-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.offline-library-header h1{font-size:24px;margin:0 0 4px}
+.offline-list{display:grid;gap:8px;margin-top:16px}
+.offline-row{display:flex;align-items:center;gap:8px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-secondary);padding:10px}
+.offline-play{display:flex;align-items:center;gap:12px;min-width:0;flex:1;border:0;text-align:left;background:transparent;color:var(--text-primary);font:inherit;cursor:pointer}
+.offline-play>span:last-child{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+.offline-play-icon{display:grid;place-items:center;width:76px;aspect-ratio:16/9;flex:none;border-radius:7px;background:#151515;color:#fff}
+.offline-player{margin:12px 0}
+.offline-player video{display:block;width:100%;max-height:70vh;background:#000;border-radius:10px}
+@media(max-width:789px){.offline-library{padding:10px}.offline-row{padding:7px}html body #app .sidebar .sidebar-label{font-size:10px!important;white-space:nowrap}}
