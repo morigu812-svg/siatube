@@ -1,4 +1,5 @@
 import { onBeforeUnmount, ref } from "vue";
+import { isStandaloneMusicEdition } from "@/utils/musicEdition.js";
 import { API_CONNECTION_FAILURE_EVENT } from "@/services/api/siatubeApi.js";
 import { GUARD_PROGRESS_EVENT } from "@/services/guard/challenge.js";
 import {
@@ -8,6 +9,9 @@ import {
 } from "@/utils/versionCheck.js";
 
 export function useAppNotifications(openSettingsModal) {
+  // The Music GAS entry loads the latest build on each visit. Replacing the
+  // document again can restart the application and its updater indefinitely.
+  const musicEdition = isStandaloneMusicEdition();
   let disposed = false;
   const connectionFailurePrompt = ref(false);
   const guardProgressMessage = ref("");
@@ -37,7 +41,7 @@ export function useAppNotifications(openSettingsModal) {
   }
 
   async function useLatestVersionTemporarily() {
-    if (disposed || temporaryUpdateLoading.value) return;
+    if (musicEdition || disposed || temporaryUpdateLoading.value) return;
     temporaryUpdateLoading.value = true;
     temporaryUpdateError.value = false;
     try {
@@ -60,7 +64,7 @@ export function useAppNotifications(openSettingsModal) {
     window.removeEventListener(GUARD_PROGRESS_EVENT, handleGuardProgress);
   });
 
-  checkForUpdate().then(async (result) => {
+  if (!musicEdition) checkForUpdate().then(async (result) => {
     if (disposed) return;
     currentVersion.value = result.currentVersion;
     latestVersion.value = result.latestVersion;
