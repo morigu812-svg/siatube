@@ -507,7 +507,7 @@ export async function getJson(path, options = {}) {
   const retries=normalizeRetries(options.retries);
   const url=buildUrl(path,options.query).toString();
   const safeUrl=redactGuardUrl(url);
-  const proxyUrl=loadRequestProxy().url;
+  const proxyUrl=options.disableProxy === true ? "" : loadRequestProxy().url;
   const proxyTransport=requestProxyTransport(Boolean(proxyUrl)&&loadRequestProxyJsonp());
   const priority=/^\/api\/stream\/[A-Za-z0-9_-]{11}$/.test(path);
   const context={timeout,retries,url,safeUrl,proxyUrl,proxyTransport,priority};

@@ -1,4 +1,4 @@
-const KAZU_DIAGNOSTIC_VERSION="2.2.100";
+const KAZU_DIAGNOSTIC_VERSION="2.2.101";
 // Clear only disposable application data. Never reset authorization, traffic
 // cooldowns, failure state, saved history, preferences, or active playback.
 let kazuMusicCacheClearers=[];

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   channel,
+  getJson,
   clearStreamCache,
   clearApiResponseCache,
   discardDeniedPlaybackCache,
@@ -462,195 +463,27 @@ test("two final proxied load failures trigger one cached recovery check", async 
   assert.equal(health.guaranteedUntil - health.checkedAt, 30 * 60 * 1_000);
 });
 
-test("JSONP proxy injects a script, preserves the target query, and accepts direct GAS data", async (t) => {
-  const originalFetch = globalThis.fetch;
-  const originalWindow = globalThis.window;
-  const originalDocument = globalThis.document;
-  const originalLocalStorage = globalThis.localStorage;
-  const proxyUrl = "https://proxy.test/jsonp";
-  const values = new Map([
-    ["requestProxyUrl", JSON.stringify(proxyUrl)],
-    ["requestProxyJsonpEnabled", JSON.stringify(true)],
-  ]);
-  const callbackTarget = {};
-  const scriptUrls = [];
-  let fetchCalls = 0;
-
-  globalThis.localStorage = {
-    getItem: (key) => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, value),
-    removeItem: (key) => values.delete(key),
-  };
-  globalThis.window = callbackTarget;
-  globalThis.document = {
-    createElement: (name) => {
-      assert.equal(name, "script");
-      return { remove() {} };
-    },
-    head: {
-      appendChild: (script) => {
-        scriptUrls.push(script.src);
-        const callbackName = new URL(script.src).searchParams.get("callback");
-        queueMicrotask(() => callbackTarget[callbackName]({
-          items: [{ id: "from-jsonp" }],
-          page: 1,
-        }));
-      },
-    },
-  };
-  globalThis.fetch = async () => {
-    fetchCalls += 1;
-    throw new Error("fetch must not be used while JSONP is enabled");
-  };
-  t.after(() => {
-    globalThis.fetch = originalFetch;
-    if (originalWindow === undefined) delete globalThis.window;
-    else globalThis.window = originalWindow;
-    if (originalDocument === undefined) delete globalThis.document;
-    else globalThis.document = originalDocument;
-    if (originalLocalStorage === undefined) delete globalThis.localStorage;
-    else globalThis.localStorage = originalLocalStorage;
-  });
-
-  const result = await search("JSONP & query", { retries: 0, timeout: 0 });
-
-  assert.deepEqual(result, { items: [{ id: "from-jsonp" }], page: 1 });
-  assert.equal(fetchCalls, 0);
-  assert.equal(scriptUrls.length, 1);
-  const scriptUrl = new URL(scriptUrls[0]);
-  const callbackName = scriptUrl.searchParams.get("callback");
-  const targetUrl = "https://siatube.com/api/search?q=JSONP+%26+query&img=txt";
-  assert.match(callbackName, /^__siatubeJsonp_/);
-  assert.equal(scriptUrl.searchParams.get("url"), targetUrl);
-  assert.equal(
-    scriptUrls[0],
-    `${proxyUrl}?callback=${encodeURIComponent(callbackName)}` +
-      `&url=${encodeURIComponent(targetUrl)}`,
-  );
-});
-
-test("JSONP retries an ok:false response using the request's initial proxy settings", async (t) => {
-  const originalFetch = globalThis.fetch;
-  const originalWindow = globalThis.window;
-  const originalDocument = globalThis.document;
-  const originalLocalStorage = globalThis.localStorage;
-  const originalSetTimeout = globalThis.setTimeout;
-  const initialProxyUrl = "https://proxy-a.test/jsonp";
-  const replacementProxyUrl = "https://proxy-b.test/jsonp";
-  const values = new Map([
-    ["requestProxyUrl", JSON.stringify(initialProxyUrl)],
-    ["requestProxyJsonpEnabled", JSON.stringify(true)],
-  ]);
-  const callbackTarget = {};
-  const scriptUrls = [];
-  let fetchCalls = 0;
-
-  globalThis.localStorage = {
-    getItem: (key) => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, value),
-    removeItem: (key) => values.delete(key),
-  };
-  globalThis.window = callbackTarget;
-  globalThis.document = {
-    createElement: () => ({ remove() {} }),
-    head: {
-      appendChild: (script) => {
-        const attempt = scriptUrls.length;
-        scriptUrls.push(script.src);
-        const callbackName = new URL(script.src).searchParams.get("callback");
-        if (attempt === 0) {
-          // A settings change while retrying must not switch transport or proxy URL.
-          values.set("requestProxyUrl", JSON.stringify(replacementProxyUrl));
-          values.set("requestProxyJsonpEnabled", JSON.stringify(false));
-        }
-        const envelope = attempt === 0
-          ? { ok: false, status: 503, error: "temporarily unavailable" }
-          : { ok: true, status: 200, data: { items: ["retried"] } };
-        queueMicrotask(() => callbackTarget[callbackName](envelope));
-      },
-    },
-  };
-  globalThis.fetch = async () => {
-    fetchCalls += 1;
-    throw new Error("retry must remain on JSONP");
-  };
-  globalThis.setTimeout = (callback, _delay, ...args) => (
-    originalSetTimeout(callback, 0, ...args)
-  );
-  t.after(() => {
-    globalThis.fetch = originalFetch;
-    globalThis.setTimeout = originalSetTimeout;
-    if (originalWindow === undefined) delete globalThis.window;
-    else globalThis.window = originalWindow;
-    if (originalDocument === undefined) delete globalThis.document;
-    else globalThis.document = originalDocument;
-    if (originalLocalStorage === undefined) delete globalThis.localStorage;
-    else globalThis.localStorage = originalLocalStorage;
-  });
-
-  const result = await search("snapshot jsonp", { retries: 1, timeout: 0 });
-
-  assert.deepEqual(result, { items: ["retried"] });
-  assert.equal(fetchCalls, 0);
-  assert.equal(scriptUrls.length, 2);
-  const targetUrl = "https://siatube.com/api/search?q=snapshot+jsonp&img=txt";
-  for (const source of scriptUrls) {
-    const parsed = new URL(source);
-    assert.equal(`${parsed.origin}${parsed.pathname}`, initialProxyUrl);
-    assert.equal(parsed.searchParams.get("url"), targetUrl);
-  }
-});
-
-test("final JSONP load errors report the JSONP proxy transport", async (t) => {
-  const originalFetch = globalThis.fetch;
-  const originalWindow = globalThis.window;
-  const originalDocument = globalThis.document;
-  const originalLocalStorage = globalThis.localStorage;
-  const proxyUrl = "https://proxy.test/jsonp";
-  const values = new Map([
-    ["requestProxyUrl", JSON.stringify(proxyUrl)],
-    ["requestProxyJsonpEnabled", JSON.stringify(true)],
-  ]);
-
-  globalThis.localStorage = {
-    getItem: (key) => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, value),
-    removeItem: (key) => values.delete(key),
-  };
-  globalThis.window = {};
-  globalThis.document = {
-    createElement: () => ({ remove() {} }),
-    head: {
-      appendChild: (script) => {
-        queueMicrotask(() => script.onerror?.({ type: "error" }));
-      },
-    },
-  };
-  globalThis.fetch = async () => {
-    throw new Error("fetch must not be used while JSONP is enabled");
-  };
-  t.after(() => {
-    globalThis.fetch = originalFetch;
-    if (originalWindow === undefined) delete globalThis.window;
-    else globalThis.window = originalWindow;
-    if (originalDocument === undefined) delete globalThis.document;
-    else globalThis.document = originalDocument;
-    if (originalLocalStorage === undefined) delete globalThis.localStorage;
-    else globalThis.localStorage = originalLocalStorage;
-  });
-
-  await assert.rejects(
-    () => search("jsonp failure", { retries: 0, timeout: 0 }),
-    (error) => {
-      assert.equal(error.code, "NETWORK_ERROR");
-      assert.equal(error.proxyUsed, true);
-      assert.equal(error.proxyUrl, proxyUrl);
-      assert.equal(error.proxyTransport, "jsonp");
-      assert.equal(error.connectionFailure, true);
-      assert.match(error.message, /JSONPプロキシ経由/);
-      return true;
-    },
-  );
+test("MP4 and stale custom JSONP settings use direct fetch, without injecting scripts", async (t) => {
+  const originals = {fetch:globalThis.fetch,localStorage:globalThis.localStorage,document:globalThis.document,window:globalThis.window};
+  const values = new Map([["requestProxyUrl",JSON.stringify("https://proxy.test/forward")],["requestProxyJsonpEnabled",JSON.stringify(false)],["defaultPlaybackMode",JSON.stringify("mp4")]]);
+  globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+  let scripts=0;
+  globalThis.document={cookie:"",createElement:()=>({}),head:{appendChild:()=>{scripts++}}};
+  globalThis.window={};
+  const urls=[];
+  globalThis.fetch=async url=>{urls.push(new URL(url));return jsonResponse({items:[]})};
+  t.after(()=>{for(const [key,value] of Object.entries(originals)){if(value===undefined)delete globalThis[key];else globalThis[key]=value}});
+  await search("mp4 direct",{retries:0});
+  values.set("defaultPlaybackMode",JSON.stringify("1"));
+  values.set("requestProxyJsonpEnabled",JSON.stringify(true));
+  await search("stale jsonp direct",{retries:0});
+  values.set("requestProxyJsonpEnabled",JSON.stringify(false));
+  await getJson("/api/stream/dQw4w9WgXcQ",{disableProxy:true,retries:0});
+  await search("ordinary proxy restored",{retries:0});
+  assert.equal(scripts,0);
+  assert.equal(urls.length,4);
+  assert.deepEqual(urls.slice(0,3).map(url=>url.hostname),["siatube.com","siatube.com","siatube.com"]);
+  assert.equal(urls[3].hostname,"proxy.test");
 });
 
 test("KazuMusic discards transient response caches on HTTP 401 without automatic retry", async (t) => {

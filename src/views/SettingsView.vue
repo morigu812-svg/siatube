@@ -41,7 +41,8 @@
               class="proxy-url-input"
               :value="requestProxyUrl"
               :disabled="defaultPlaybackMode === 'mp4'"
-              placeholder="空欄の場合はプロキシ無効"
+               :placeholder="defaultPlaybackMode === 'mp4' ? 'MP4：プロキシ無効' : '空欄の場合はプロキシ無効'"
+              :style="defaultPlaybackMode === 'mp4' ? { opacity: 0.45, cursor: 'not-allowed' } : {}"
               autocomplete="off"
               spellcheck="false"
               :aria-invalid="requestProxyUrlError ? 'true' : 'false'"
@@ -54,10 +55,11 @@
             />
           </label>
           <small :id="requestProxyHelpId" class="proxy-url-help">
-            未設定の場合はサイト既定のURLが自動設定されます。<br>API通信は設定したプロキシを経由します。空欄にすると無効になります。
+            <span v-if="defaultPlaybackMode === 'mp4'">MP4再生時は通常プロキシ・JSONPプロキシを自動で無効にします（直接通信）。</span>
+            <span v-else>未設定の場合はサイト既定のURLが自動設定されます。<br>API通信は設定したプロキシを経由します。空欄にすると無効になります。</span>
           </small>
           <button
-            v-if="!requestProxyJsonpEnabled && requestProxyUrl.trim() !== KAZU_DEFAULT_PROXY_URL"
+            v-if="defaultPlaybackMode !== 'mp4' && requestProxyUrl.trim() !== KAZU_DEFAULT_PROXY_URL"
             type="button"
             class="proxy-default-button"
             @click="handleRequestProxyUrlCommit(KAZU_DEFAULT_PROXY_URL)"
@@ -75,20 +77,15 @@
           <button
             type="button"
             class="proxy-jsonp-toggle"
-            :disabled="defaultPlaybackMode === 'mp4'"
-            :class="{ 'is-active': requestProxyJsonpEnabled }"
-            :aria-pressed="requestProxyJsonpEnabled ? 'true' : 'false'"
-            aria-label="JSONPを有効にする"
-            @click="handleRequestProxyJsonpToggle"
+            disabled
+            style="opacity:.45;cursor:not-allowed"
+            aria-pressed="false"
+            aria-label="JSONPは現在利用できません"
           >
-            <span class="proxy-jsonp-indicator" aria-hidden="true">
-              {{ requestProxyJsonpEnabled ? "✓" : "" }}
-            </span>
-            <span>{{ defaultPlaybackMode === "mp4" ? "JSONP（MP4で自動選択）" : "JSONPを有効にする" }}</span>
+            <span class="proxy-jsonp-indicator" aria-hidden="true"></span>
+            <span>JSONP（利用停止中）</span>
           </button>
-          <small v-if="requestProxyJsonpEnabled" class="proxy-jsonp-help">
-            {{ defaultPlaybackMode === "mp4" ? "MP4再生中はJSONP固定です。通常プロキシは使用できません。" : "JSONPが必要な場合に使用します。信頼できるプロキシのみ設定してください。" }}
-          </small>
+          <small class="proxy-jsonp-help">現在JSONPは利用できません。</small>
           <div
             v-if="requestProxyCheckStatus === 'checking'"
             class="proxy-check-status proxy-check-status-checking"
@@ -411,7 +408,6 @@ import {
   REQUEST_PROXY_HEALTH_EVENT,
   requestProxyTransport,
   saveRequestProxy,
-  saveRequestProxyJsonp,
 } from "@/services/network/requestProxy.js";
 
 // 設定モーダルの状態
@@ -519,7 +515,7 @@ const modalIsOpen = computed(() => !!settingsModal?.isOpen?.value);
 const requestProxyUrlError = computed(() => {
   if (!requestProxyUrl.value.trim()) return "";
   try {
-    normalizeRequestProxyUrl(requestProxyUrl.value);
+    if (normalizeRequestProxyUrl(requestProxyUrl.value) === KAZU_JSONP_PROXY_URL) return "JSONPプロキシは現在利用できません。";
     return "";
   } catch {
     return "http:// または https:// で始まり、認証情報・クエリ・ハッシュを含まないURLを入力してください。この値はまだ適用されていません。";
@@ -797,18 +793,6 @@ const restoreRequestProxyCheck = (proxyUrl = loadRequestProxy().url) => {
     return;
   }
   runRequestProxyCheck(proxyUrl, "restore");
-};
-
-const handleRequestProxyJsonpToggle = () => {
-  if (loadDefaultPlayback() === "mp4") return;
-  requestProxyJsonpEnabled.value = !requestProxyJsonpEnabled.value;
-  requestProxyUrl.value = saveRequestProxy(
-    requestProxyJsonpEnabled.value
-      ? KAZU_JSONP_PROXY_URL
-      : KAZU_DEFAULT_PROXY_URL,
-  );
-  saveRequestProxyJsonp(requestProxyJsonpEnabled.value);
-  restoreRequestProxyCheck();
 };
 
 const handleRequestProxyRetry = () => {

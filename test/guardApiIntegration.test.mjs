@@ -197,64 +197,19 @@ for (const savedSession of [null, SESSION_ID]) {
   });
 }
 
-test("direct-payload GAS JSONP authenticates even when upstream status and headers are lost", async (t) => {
-  const proxyUrl = "https://proxy.test/jsonp";
-  installGlobals(t, new Map([
-    ["requestProxyUrl", JSON.stringify(proxyUrl)],
-    ["requestProxyJsonpEnabled", JSON.stringify(true)],
+test("a stale JSONP preference does not prevent authenticated direct fetch", async (t) => {
+  installGlobals(t,new Map([
+    ["requestProxyUrl",JSON.stringify("https://proxy.test/jsonp")],
+    ["requestProxyJsonpEnabled",JSON.stringify(true)],
   ]));
-  const callbackTarget = {};
-  const targets = [];
-  let searchCalls = 0;
-  globalThis.window = callbackTarget;
-  globalThis.document = {
-    createElement: () => ({ remove() {} }),
-    head: {
-      appendChild: (script) => {
-        const source = new URL(script.src);
-        const callback = source.searchParams.get("callback");
-        const target = new URL(source.searchParams.get("url"));
-        targets.push(target);
-        let payload;
-        if (target.pathname === "/api/search") {
-          searchCalls += 1;
-          payload = searchCalls === 1
-            ? { code: "CHALLENGE_REQUIRED", sessionId: SESSION_ID }
-            : { items: ["jsonp-authenticated"] };
-        } else if (target.pathname.endsWith("/status")) {
-          payload = { verified: false, sessionId: SESSION_ID };
-        } else if (target.pathname.endsWith("/challenge")) {
-          payload = {
-            sessionId: SESSION_ID,
-            challengeId: CHALLENGE_ID,
-            nonce: "jsonp",
-            difficultyBits: 0,
-            expiresAt: Math.floor(Date.now() / 1_000) + 60,
-            version: 1,
-          };
-        } else if (target.pathname.endsWith("/verify")) {
-          payload = {
-            ok: true,
-            sessionId: SESSION_ID,
-            verifiedUntil: Math.floor(Date.now() / 1_000) + 1_800,
-          };
-        }
-        queueMicrotask(() => callbackTarget[callback](payload));
-      },
-    },
-  };
-  globalThis.fetch = async () => {
-    throw new Error("JSONP flow must not call fetch");
-  };
-
-  assert.deepEqual(await search("gas query", { retries: 0, timeout: 0 }), {
-    items: ["jsonp-authenticated"],
-  });
-  const searchTargets = targets.filter((url) => url.pathname === "/api/search");
-  assert.equal(searchTargets.length, 2);
-  assert.equal(searchTargets[1].searchParams.get("q"), "gas query");
-  assert.equal(searchTargets[1].searchParams.get("img"), "txt");
-  assert.equal(searchTargets[1].searchParams.get("guard_sid"), SESSION_ID);
+  saveGuardSession({version:1,sessionId:SESSION_ID,expiresAt:Date.now()+60_000,verifiedUntil:Date.now()+60_000});
+  globalThis.document={cookie:"",createElement:()=>({}),head:{appendChild:()=>assert.fail("JSONP must not be used")}};
+  const targets=[];
+  globalThis.fetch=async input=>{const url=new URL(input);targets.push(url);return response({items:["authenticated"]})};
+  assert.deepEqual(await search("disabled jsonp",{retries:0,timeout:0}),{items:["authenticated"]});
+  assert.equal(targets.length,1);
+  assert.equal(targets[0].hostname,"siatube.com");
+  assert.equal(targets[0].searchParams.get("guard_sid"),SESSION_ID);
 });
 
 for (const gasProxy of [false, true]) {

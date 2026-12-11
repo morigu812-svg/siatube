@@ -309,8 +309,8 @@ test("saves and loads the proxy URL from localStorage", (t) => {
   assert.deepEqual(loadRequestProxy(), { url: "https://legacy-proxy.test/forward" });
 
   assert.equal(loadRequestProxyJsonp(), false);
-  assert.equal(saveRequestProxyJsonp(true), true);
-  assert.equal(loadRequestProxyJsonp(), true);
+  assert.equal(saveRequestProxyJsonp(true), false);
+  assert.equal(loadRequestProxyJsonp(), false);
   assert.equal(saveRequestProxyJsonp(false), false);
   assert.equal(loadRequestProxyJsonp(), false);
 });

@@ -80,34 +80,35 @@ export function isMp4ProxyLocked() {
   return loadDefaultPlayback() === "mp4";
 }
 
+// JSONP is temporarily unavailable. Keep ordinary proxy preferences, but
+// never send an application request through a previously saved JSONP endpoint.
 export function loadRequestProxy() {
-  if (isMp4ProxyLocked()) return { url: KAZU_JSONP_PROXY_URL };
-  return {
-    url: String(read(URL_KEY, defaultRequestProxyUrl) || "").trim(),
-  };
+  if (isMp4ProxyLocked()) return { url: "" };
+  const url = String(read(URL_KEY, defaultRequestProxyUrl) || "").trim();
+  if (url === KAZU_JSONP_PROXY_URL) return { url: defaultRequestProxyUrl === KAZU_JSONP_PROXY_URL ? "" : defaultRequestProxyUrl };
+  if (read(JSONP_KEY, false) === true && url !== KAZU_DEFAULT_PROXY_URL && url !== defaultRequestProxyUrl) return { url: "" };
+  return { url };
 }
 
 export function saveRequestProxy(url) {
-  if (isMp4ProxyLocked()) return KAZU_JSONP_PROXY_URL;
+  if (isMp4ProxyLocked()) return "";
   const normalized = normalizeRequestProxyUrl(url);
+  if (normalized === KAZU_JSONP_PROXY_URL) throw new TypeError("JSONPプロキシは現在利用できません。");
   write(URL_KEY, normalized);
+  write(JSONP_KEY, false);
   return normalized;
 }
 
 export function loadRequestProxyJsonp() {
-  return isMp4ProxyLocked() || read(JSONP_KEY, false) === true;
+  return false;
 }
 
-export function saveRequestProxyJsonp(enabled) {
-  if (isMp4ProxyLocked()) return true;
-  const value = enabled === true;
-  write(JSONP_KEY, value);
-  emitConfigState({ jsonpEnabled: value });
-  return value;
+export function saveRequestProxyJsonp(_enabled) {
+  return false;
 }
 
-export function requestProxyTransport(jsonpEnabled = loadRequestProxyJsonp()) {
-  return isMp4ProxyLocked() || jsonpEnabled === true ? "jsonp" : "fetch";
+export function requestProxyTransport(_jsonpEnabled = loadRequestProxyJsonp()) {
+  return "fetch";
 }
 
 function normalizeTransport(transport) {

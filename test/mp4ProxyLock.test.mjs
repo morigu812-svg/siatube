@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { saveDefaultPlayback } from "../src/services/storage/settingsManager.js";
-import { KAZU_JSONP_PROXY_URL, loadRequestProxy, saveRequestProxy, loadRequestProxyJsonp, saveRequestProxyJsonp, requestProxyTransport } from "../src/services/network/requestProxy.js";
+import { loadRequestProxy, saveRequestProxy, loadRequestProxyJsonp, saveRequestProxyJsonp, requestProxyTransport } from "../src/services/network/requestProxy.js";
 
-test("MP4 locks the effective proxy to JSONP and preserves non-MP4 preferences", () => {
+test("MP4 disables both proxies and preserves non-MP4 preferences", () => {
   const values = new Map();
   const previousStorage = globalThis.localStorage;
   const previousDocument = globalThis.document;
@@ -18,11 +18,11 @@ test("MP4 locks the effective proxy to JSONP and preserves non-MP4 preferences",
     assert.equal(requestProxyTransport(), "fetch");
     for (let i = 0; i < 3; i++) {
       saveDefaultPlayback("mp4");
-      assert.equal(loadRequestProxy().url, KAZU_JSONP_PROXY_URL);
-      assert.equal(loadRequestProxyJsonp(), true);
-      assert.equal(requestProxyTransport(false), "jsonp");
-      assert.equal(saveRequestProxy(""), KAZU_JSONP_PROXY_URL);
-      assert.equal(saveRequestProxyJsonp(false), true);
+      assert.equal(loadRequestProxy().url, "");
+      assert.equal(loadRequestProxyJsonp(), false);
+      assert.equal(requestProxyTransport(true), "fetch");
+      assert.equal(saveRequestProxy("https://other.test/proxy"), "");
+      assert.equal(saveRequestProxyJsonp(true), false);
       saveDefaultPlayback("2");
       assert.equal(loadRequestProxy().url, standard);
       assert.equal(loadRequestProxyJsonp(), false);
