@@ -3,6 +3,7 @@ import { kazuRankThumbnailSet } from "./thumbnailQuality.js";
 
 const KAZU_TREND_DATA_URL = "https://raw.githubusercontent.com/ajgpw/youtubedata/refs/heads/main/trend-base64.json";
 let kazuTrendSnapshot = null;
+export function clearKazuTrendCache(){kazuTrendSnapshot=null;}
 let kazuTrendRequest = null;
 let kazuTrendRetryAt = 0;
 export function getCachedTrendData() { return kazuTrendSnapshot; }

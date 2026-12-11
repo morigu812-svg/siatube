@@ -1,4 +1,7 @@
+import { kazuClearMusicCachesOnError } from "./errorReporter.js";
+
 export function kazuUserErrorMessage(error, operation="load"){
+  kazuClearMusicCachesOnError(error);
   const code=String(error?.code||error?.name||"").toUpperCase();
   const raw=String(error?.message??(typeof error==="string"?error:""));
   const status=Number(error?.status)||Number(raw.match(/(?:HTTP|status)\s*[:=]?\s*([45]\d\d)\b/i)?.[1])||0;

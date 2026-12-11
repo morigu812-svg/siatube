@@ -54,6 +54,7 @@ function kazuEmbeddedRaster(value) {
 // returned unchanged; the total retained source + normalized text is capped.
 const kazuRasterCache=new Map();
 let kazuRasterCacheSize=0;
+export function clearKazuRasterCache(){kazuRasterCache.clear();kazuRasterCacheSize=0;}
 const KAZU_RASTER_CACHE_LIMIT=2*1024*1024;
 export function normalizeKazuEmbeddedRaster(value) {
   if(typeof value!=="string"||value.length>KAZU_IMAGE_LIMIT||/^(?:https?:|blob:|\/\/)/i.test(value))return "";

@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {kazuDiagnosticRecord,kazuDiagnosticApiOperation,kazuDiagnosticPage,kazuDiagnosticVueContext} from "../src/services/diagnostics/errorReporter.js";
 test("privacy and canonical HTTP status",()=>{
  const event=kazuDiagnosticRecord({code:"HTTP_ERROR",status:403,message:"secret"},{operation:"search",page:"search",transport:"jsonp"});
- assert.deepEqual(event,{version:"2.2.96",page:"search",operation:"search",code:"HTTP_ERROR",status:403,transport:"jsonp",count:1});
+ assert.deepEqual(event,{version:"2.2.97",page:"search",operation:"search",code:"HTTP_ERROR",status:403,transport:"jsonp",count:1});
  assert.equal(kazuDiagnosticApiOperation("https://x.test/api/video/private?q=secret"),"video");
  assert.equal(kazuDiagnosticRecord({name:"AbortError"}),null);
  const row=new Function(readFileSync(new URL("../deploy/error-logger/Code.gs",import.meta.url),"utf8")+";return kazuLogRow;")();
@@ -50,4 +50,25 @@ test("HTTP refusal retains the confirmed status without leaking unknown provider
  assert.equal(kazuDiagnosticRecord({status:403,code:"private"},details).code,"private");
  assert.equal(kazuDiagnosticRecord({status:403,code:"CHALLENGE_REQUIRED"},details).code,"CHALLENGE_REQUIRED");
  assert.equal(kazuDiagnosticRecord({code:"Error"},details).code,"Error");
+});
+
+
+test("error cache cleanup is scoped to Music and leaves persistent data and policy state alone",async()=>{
+ const {kazuRegisterMusicCacheCleanup,kazuClearMusicCachesOnError}=await import("../src/services/diagnostics/errorReporter.js");
+ const caches=Array.from({length:5},()=>new Map([["old","data"]]));
+ const history=["song"],settings={quality:"720p"},cooldown={remaining:60};
+ const music={getAttribute:key=>key==="data-kazu-edition"?"music":null},tube={getAttribute:()=>null};
+ kazuRegisterMusicCacheCleanup(caches.map(cache=>()=>cache.clear()));
+ try{
+  assert.equal(kazuClearMusicCachesOnError({status:503},tube),false);
+  assert.ok(caches.every(cache=>cache.size===1));
+  assert.equal(kazuClearMusicCachesOnError({name:"AbortError"},music),false);
+  assert.equal(kazuClearMusicCachesOnError({code:"TEST"},music),false);
+  for(const error of [{status:429},{status:403},{status:503},{code:"TIMEOUT"},new TypeError("test error")]){
+   caches.forEach(cache=>cache.set("old","data"));
+   assert.equal(kazuClearMusicCachesOnError(error,music),true);
+   assert.ok(caches.every(cache=>cache.size===0));
+  }
+  assert.deepEqual(history,["song"]);assert.deepEqual(settings,{quality:"720p"});assert.equal(cooldown.remaining,60);
+ }finally{kazuRegisterMusicCacheCleanup([]);}
 });

@@ -1,4 +1,17 @@
-const KAZU_DIAGNOSTIC_VERSION="2.2.96";
+const KAZU_DIAGNOSTIC_VERSION="2.2.97";
+// Clear only disposable application data. Never reset authorization, traffic
+// cooldowns, failure state, saved history, preferences, or active playback.
+let kazuMusicCacheClearers=[];
+export function kazuRegisterMusicCacheCleanup(clearers){
+  kazuMusicCacheClearers=clearers.filter(clear=>typeof clear==="function");
+}
+export function kazuClearMusicCachesOnError(error, root=globalThis.document?.documentElement){
+  if(root?.getAttribute?.("data-kazu-edition")!=="music")return false;
+  if(error?.name==="AbortError"||["ABORTED","TEST"].includes(error?.code))return false;
+  for(const clear of kazuMusicCacheClearers){try{clear()}catch{}}
+  return true;
+}
+
 const KAZU_DIAG_PAGES=["home","search","watch","channel","playlist","subscriptions","playlists","history","settings","other"];
 const KAZU_DIAG_OPS=["search","suggest","video","stream","comments","channel","playlist","trending","guard","api","runtime","vue","media","test"];
 const KAZU_DIAG_CODES=["HTTP_ERROR","API_ERROR","SIATUBE_API_ERROR","NETWORK_ERROR","INVALID_JSON","TIMEOUT","RATE_LIMITED","CHALLENGE_REQUIRED","CHALLENGE_FAILED","VERIFY_FAILED","GUARD_NETWORK_ERROR","INVALID_VERIFY_RESPONSE","POW_FAILED","CHALLENGE_EXPIRED","INTERNAL_GUARD_ERROR","UNAVAILABLE","members_only","private","deleted","copyright_removed","account_terminated","unavailable","premiere_scheduled","TypeError","ReferenceError","SyntaxError","RangeError","SecurityError","NotSupportedError","Error","MEDIA_NETWORK","MEDIA_DECODE","MEDIA_UNSUPPORTED","MEDIA_ERROR","TEST"];
@@ -105,6 +118,7 @@ async function kazuFlushDiagnostics(){
  }
 }
 export function kazuReportError(error,details={}){
+ try{kazuClearMusicCachesOnError(error)}catch{}
  try{if(typeof window==="undefined"||!kazuDiagnosticsEnabled())return;kazuRestoreDiagnostics();const e=kazuDiagnosticRecord(error,details);if(!e)return;
  const key=kazuDiagKey(e),old=kazuDiagQueue.get(key);
  if(old)old.count=Math.min(1000,old.count+1);else if(kazuDiagQueue.size<10)kazuDiagQueue.set(key,e);
@@ -130,7 +144,7 @@ export function kazuInstallDiagnostics(app,readRoute){
  kazuDiagRouteReader=typeof readRoute==="function"?readRoute:null;
  const previous=app.config.errorHandler;
  app.config.errorHandler=(e,instance,info)=>{kazuReportError(e,kazuDiagnosticVueContext(instance));if(previous)previous(e,instance,info);else console.error(e);};
- window.addEventListener("error",e=>{const t=e.target;if(t?.tagName==="VIDEO"||t?.tagName==="AUDIO"){const n=Number(t.error?.code);if(n!==1)kazuReportError({code:({2:"MEDIA_NETWORK",3:"MEDIA_DECODE",4:"MEDIA_UNSUPPORTED"})[n]||"MEDIA_ERROR"},{operation:"media"});}else if(e.error)kazuReportError(e.error,{operation:"runtime"});},true);
+ window.addEventListener("error",e=>{const t=e.target;if(t?.tagName==="VIDEO"||t?.tagName==="AUDIO"){const n=Number(t.error?.code);if(n!==1)kazuReportError({code:({2:"MEDIA_NETWORK",3:"MEDIA_DECODE",4:"MEDIA_UNSUPPORTED"})[n]||"MEDIA_ERROR"},{operation:"media"});}else if(t?.tagName==="IMG"){kazuClearMusicCachesOnError({code:"IMAGE_LOAD_ERROR"});}else if(e.error)kazuReportError(e.error,{operation:"runtime"});},true);
  window.addEventListener("unhandledrejection",e=>kazuReportError(e.reason,{operation:"runtime"}));
  kazuRestoreDiagnostics();kazuScheduleDiagnostics();
  window.addEventListener("online",()=>{kazuDiagRetryAt=0;kazuScheduleDiagnostics(100);});

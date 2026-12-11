@@ -2,7 +2,7 @@ import { kazuUserErrorMessage } from "../diagnostics/userErrorMessage.js";
 import { normalizeKazuEmbeddedRaster } from "./thumbnailDisplay.js";
 import { kazuThumbnailWidth } from "./thumbnailQuality.js";
 import { kazuChannelIcon } from "../api/siatubeAdapters.js";
-import { kazuReportError } from "../diagnostics/errorReporter.js";
+import { kazuReportError, kazuClearMusicCachesOnError } from "../diagnostics/errorReporter.js";
 import { loadAutoplay } from "../storage/settingsManager.js";
 
 // Work with provider-supplied image bytes; never resize or recompress.
@@ -82,6 +82,7 @@ export function advanceMusicImage(row,key,current){
   return !!row[key];
 }
 const musicAvatarCache=new Map();
+export function clearKazuMusicAvatarCache(){musicAvatarCache.clear();}
 const avatarRequests=new WeakMap();
 function musicAvatarUnavailable(error){
   return [401,403,429].includes(Number(error?.status))||/RATE_LIMIT|CHALLENGE_REQUIRED|DENIED|FORBIDDEN/i.test(String(error?.code||""));
@@ -515,7 +516,7 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
           if(this.section==="ai"){this.rows=this.aiPlaylistRows;return;}
           if(this.section==="history"){this.rows=musicHistoryRead().map(row=>{const thumbnailSources=musicThumbnailSources(row,row.id),avatarSources=musicAvatarSources(row);return {...row,thumbnailSources,avatarSources,thumbnail:thumbnailSources[0]||"",avatar:avatarSources[0]||""}});return}
           if(!query){
-            try{const trend=await loadTrends();if(!current())return;this.rows=musicVideoRows(trend?.music)}catch(error){if(!current())return}
+            try{const trend=await loadTrends();if(!current())return;this.rows=musicVideoRows(trend?.music)}catch(error){if(!current())return;kazuClearMusicCachesOnError(error)}
             if(this.rows.length)return;
           }
           let token="",seenTokens=new Set();
@@ -544,7 +545,7 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
       async createAiPlaylist(){
         if(this.aiGenerating||this.section!=="ai")return;
         let terms;
-        try{terms=parseMusicPreferences(this.aiPrompt);}catch(error){this.aiError=error.message;return;}
+        try{terms=parseMusicPreferences(this.aiPrompt);}catch(error){kazuClearMusicCachesOnError(error);this.aiError=error.message;return;}
         this.controller?.abort();this.avatarController?.abort();
         const seq=++this.sequence,controller=new AbortController();this.controller=controller;
         this.aiGenerating=true;this.aiError="";this.aiWarning="";this.aiProgress="候補を検索しています…";
@@ -638,7 +639,7 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
       const status=this.loading?(this.requestWaiting?h("div",{class:"kazu-music-status",role:"status","aria-live":"polite"},[h("p",null,"通信の回復を待っています。回復後に自動で読み込みます。"),skeleton]):skeleton):this.error?h("div",{class:"kazu-music-status",role:"alert"},[h("p",null,this.error),h("button",{type:"button",onClick:()=>this.loadMusic(this.query)},"再試行")]):!this.rows.length?h("p",{class:"kazu-music-status"},this.section==="history"?"再生履歴はまだありません。":"ミュージックビデオが見つかりませんでした。"):h("div",{class:listClass},this.rows.map(card));
       const browse=h("div",{class:"kazu-music-feed"},[
         h("nav",{class:"kazu-music-chips","aria-label":"カテゴリ"},[chip("","すべて"),h("button",{type:"button",class:{active:this.section==="bgm"},onClick:()=>this.navigate("","bgm"),"aria-pressed":this.section==="bgm"},"LINK BASE BGM"),h("button",{type:"button",onClick:()=>this.navigate("","ai")},"✦ AIプレイリスト"),...musicSections.slice(1).map(([q,label])=>chip(q,label))]),
-        this.section==="history"?h("h2",{style:"font-size:20px;margin:12px 0"},"再生履歴"):this.query?h("h2",{class:"kazu-mobile-page-title"},this.query==="人気"?"人気の曲":this.query+" の検索結果"):null,status,h("small",{class:"kazu-music-release"},"KazuMusic v2.2.96")]);
+        this.section==="history"?h("h2",{style:"font-size:20px;margin:12px 0"},"再生履歴"):this.query?h("h2",{class:"kazu-mobile-page-title"},this.query==="人気"?"人気の曲":this.query+" の検索結果"):null,status,h("small",{class:"kazu-music-release"},"KazuMusic v2.2.97")]);
       const aiPage=h("div",{class:"kazu-music-feed"},[
         h("section",{class:"kazu-ai-playlist"},[
           h("h1",null,"✦ AIプレイリスト"),
