@@ -48,9 +48,10 @@ export function createOfflineDownloadStatus(h){
             job.state==="downloading"?h("progress",{max:100,value:percent??undefined,"aria-label":job.title+"の進捗"}):null,
             job.received>0?h("small",null,mb(job.received)+(job.total?" / "+mb(job.total)+(job.state==="downloading"?" · "+percent+"%":""):"")):null,
             job.error?h("small",{role:"alert",class:"offline-download-error"},job.error):null,
+            job.errorCode==="MEDIA_NETWORK"?h("small",null,"自動保存できない場合は、保存が許可された手元の動画ファイルを一覧の「動画ファイルを追加」から登録できます。"):null,
             h("div",{class:"offline-download-buttons"},[
               cancellable?h("button",{type:"button",onClick:()=>kazuOfflineQueue.cancel(job.id)},"中止"):null,
-              job.state==="error"?h("button",{type:"button",onClick:()=>kazuOfflineQueue.enqueue(job)},"再試行"):null,
+              job.state==="error"&&job.errorCode!=="DENIED"?h("button",{type:"button",onClick:()=>kazuOfflineQueue.enqueue(job)},"再試行"):null,
               !offlineDownloadActive(job)?h("button",{type:"button",onClick:()=>kazuOfflineQueue.dismiss(job.id)},"閉じる"):null
             ])
           ])

@@ -6,6 +6,20 @@ import {saveLocalOfflineVideo,readLocalOfflineVideo} from "../storage/offlineVid
 export function offlineDownloadDenied(data){
   return !!data&&(data.downloadAllowed===false||data.offlineDownloadAllowed===false||data.isDownloadable===false||data.hasDrm===true||data.isDrm===true||data.drm===true);
 }
+export function offlineFetchError(code,message){
+  return Object.assign(new Error(message),{code});
+}
+export function explainOfflineFetchError(error,online=globalThis.navigator?.onLine){
+  if(online===false)return offlineFetchError("OFFLINE","インターネットに接続されていません。接続後に再試行してください。");
+  return offlineFetchError("MEDIA_NETWORK","動画URLは取得できましたが、ブラウザから動画データを読み取れませんでした（CORSまたは通信エラー）。");
+}
+export async function resolveOfflineMedia(id,signal,streamApi,selectMp4){
+  const data=await streamApi(id,{signal,forceRefresh:true,retries:0,timeout:30000});
+  if(offlineDownloadDenied(data))throw offlineFetchError("DENIED","配信元がこの動画の保存を許可していません。");
+  const media=selectMp4(data);
+  if(!media||offlineDownloadDenied(media))throw offlineFetchError("UNAVAILABLE","保存可能な360p MP4が提供されていません。");
+  return media;
+}
 export function offlineDownloadActive(job){
   return !!job&&["queued","requesting","downloading","saving"].includes(job.state);
 }
@@ -22,7 +36,7 @@ export function createOfflineDownloadQueue({resolveMedia,fetchMedia,saveMedia,re
     if(metadata.denied)throw Error("この動画のオフライン保存は許可されていません。");
     const previous=jobs.get(id);
     if(offlineDownloadActive(previous))return {...previous};
-    const job={id,videoId:id,title:String(metadata.title||id).slice(0,240),author:String(metadata.author||"").slice(0,160),state:"queued",received:0,total:null,error:"",createdAt:now()};
+    const job={id,videoId:id,title:String(metadata.title||id).slice(0,240),author:String(metadata.author||"").slice(0,160),state:"queued",received:0,total:null,error:"",errorCode:"",createdAt:now()};
     jobs.set(id,job);pending.push(job);notify();pump();return {...job};
   }
   function cancel(id){
@@ -50,7 +64,7 @@ export function createOfflineDownloadQueue({resolveMedia,fetchMedia,saveMedia,re
       await saveMedia(file,{videoId:job.videoId,title:job.title,author:job.author});
       change(job,{state:"done"});
     }catch(error){
-      change(job,{state:signal.aborted?"cancelled":"error",error:signal.aborted?"":error?.name==="QuotaExceededError"?"端末の保存容量が不足しています。":String(error?.message||"保存に失敗しました。")});
+      change(job,{state:signal.aborted?"cancelled":"error",errorCode:signal.aborted?"":String(error?.code||""),error:signal.aborted?"":error?.name==="QuotaExceededError"?"端末の保存容量が不足しています。":String(error?.message||"保存に失敗しました。")});
     }finally{controllers.delete(job.id)}
   }
   return {enqueue,cancel,dismiss,subscribe,snapshot};
@@ -59,9 +73,11 @@ export async function fetchStandardOfflineFile(media,signal,onProgress,fetchImpl
   const url=new URL(media.url);
   if(url.protocol!=="https:"||url.username||url.password||offlineDownloadDenied(media)||media.isM3u8)throw Error("保存可能なMP4ではありません。");
   let response;
-  try{response=await fetchImpl(url.href,{signal,mode:"cors",credentials:"omit",redirect:"follow",cache:"no-store"})}
-  catch(error){if(signal.aborted)throw error;throw Error("配信元から動画を取得できません。この動画は端末内に保存できない場合があります。")}
-  if(response.status!==200||!response.ok)throw Error("動画の取得に失敗しました（HTTP "+response.status+"）。");
+  try{response=await fetchImpl(url.href,{signal,mode:"cors",credentials:"same-origin",redirect:"follow"})}
+  catch(error){if(signal.aborted)throw error;throw explainOfflineFetchError(error)}
+  if(response.type==="opaque")throw offlineFetchError("MEDIA_NETWORK","配信元の応答をブラウザで読み取れません。");
+  if(response.status===401||response.status===403)throw offlineFetchError("DENIED","配信元が動画データの取得を拒否しました（HTTP "+response.status+"）。");
+  if(response.status!==200||!response.ok)throw offlineFetchError("HTTP_"+response.status,"動画の取得に失敗しました（HTTP "+response.status+"）。");
   const mime=String(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
   if(mime&&!["video/mp4","application/mp4","application/octet-stream"].includes(mime))throw Error("配信元からMP4以外のデータが返されました。");
   const declared=Number(response.headers.get("content-length"));
@@ -88,13 +104,7 @@ export async function fetchStandardOfflineFile(media,signal,onProgress,fetchImpl
 }
 
 export const kazuOfflineQueue=createOfflineDownloadQueue({
-  resolveMedia:async(id,signal)=>{
-    const data=await offlineStreamApi(id,{signal,retries:0,timeout:30000});
-    if(offlineDownloadDenied(data))throw Error("配信元がこの動画の保存を許可していません。");
-    const media=offlineSelectMp4(data);
-    if(!media||offlineDownloadDenied(media))throw Error("保存可能な360p MP4が提供されていません。");
-    return media;
-  },
+  resolveMedia:(id,signal)=>resolveOfflineMedia(id,signal,offlineStreamApi,offlineSelectMp4),
   fetchMedia:fetchStandardOfflineFile,
   saveMedia:saveLocalOfflineVideo,
   readSaved:readLocalOfflineVideo
