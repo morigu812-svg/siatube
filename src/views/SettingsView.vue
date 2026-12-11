@@ -171,7 +171,7 @@
           <small>720pの音声付きMP4がなければ映像と音声を同期再生します。自動では720pが使えない場合に360pを試します。次の動画から適用されます。</small>
         </section>
 
-        <section class="settings-section">
+        <section v-if="!musicEdition" class="settings-section">
           <h3>ショート動画の最低再生回数</h3>
           <label>
             <input type="number" min="0" step="any" inputmode="decimal"
@@ -203,7 +203,7 @@
 
         <!-- アンビエントライト -->
         <section class="settings-section">
-          <h3><button type="button" @click="handleAmbientHeadingTap" style="appearance:none;border:0;background:transparent;padding:0;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation">アンビエントライト</button></h3>
+          <h3><span v-if="musicEdition">アンビエントライト</span><button v-else type="button" @click="handleAmbientHeadingTap" style="appearance:none;border:0;background:transparent;padding:0;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation">アンビエントライト</button></h3>
           <label>
             <input
               type="checkbox"
@@ -230,10 +230,10 @@
               />
               自動再生を有効にする
             </label>
-            <small>動画の再生開始と、終了後の次の動画への移動を自動化します</small>
+            <small>{{ musicEdition ? "対応する再生方式で動画の再生開始を自動化します" : "動画の再生開始と、終了後の次の動画への移動を自動化します" }}</small>
           </div>
 
-          <div class="autoplay-setting-group">
+          <div v-if="!musicEdition" class="autoplay-setting-group">
             <h4>自動再生フィルタ</h4>
             <label>
               <input
@@ -301,6 +301,8 @@
 
 <script setup>
 import { useRouter } from "vue-router";
+import { isStandaloneMusicEdition } from "@/utils/musicEdition.js";
+const musicEdition=isStandaloneMusicEdition();
 import { createAmbientTapCounter, enterShortsFromSettings } from "@/router/shortsEntry.js";
 import { kazuGetDesign, kazuSetDesign, kazuIsYouTubeDesign } from "@/services/storage/designManager.js";
 import { kazuDiagnosticsConfigured, kazuDiagnosticsEnabled, kazuSetDiagnosticsEnabled, kazuTestDiagnostics } from "@/services/diagnostics/errorReporter.js";

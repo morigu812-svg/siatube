@@ -40,3 +40,12 @@ test("KazuMusic uses the same first API channel icon as KazuTube, including norm
  assert.equal(musicVideoRows([other])[0].avatar,normalizeSearchItem(other).channelIcon);
  assert.match(normalizeSearchItem(other).channelIcon,/^data:image\/webp;base64,/);
 });
+
+
+test("channel icon uses provider embedded bytes, nested author metadata and protocol-relative URLs",()=>{
+ const raw="UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA";
+ const item={id:"abcdefghijk",title:"Song MV",channelIcons:[{url:"//yt3.ggpht.com/icon",base64:raw}]};
+ assert.match(musicVideoRows([item])[0].avatar,/^data:image\/webp;base64,/);
+ assert.equal(normalizeSearchItem({channelIcons:["//yt3.ggpht.com/icon"]}).channelIcon,"https://yt3.ggpht.com/icon");
+ assert.deepEqual(musicAvatarSources({data:{author:{collaborators:[{thumbnail:"https://img.example/author.jpg"}]}}}),["https://img.example/author.jpg"]);
+});

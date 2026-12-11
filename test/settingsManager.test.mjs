@@ -95,9 +95,9 @@ test("再生方式は旧形式・JSON 形式のどちらも同じ値で読み込
   const previousStorage = globalThis.localStorage;
   t.after(() => { globalThis.localStorage = previousStorage; });
 
-  for (const stored of ['2', '"2"', '3', '"3"']) {
+  for (const stored of ['2', '"2"', '3', '"3"', 'mp4', '"mp4"']) {
     globalThis.localStorage = { getItem: () => stored };
-    assert.equal(loadDefaultPlayback(), stored.includes('2') ? '2' : '3');
+    assert.equal(loadDefaultPlayback(), stored.replaceAll('"',''));
   }
 });
 
@@ -123,4 +123,13 @@ test("再生方式の保存と Cookie からの移行に共通設定を使う", 
   saveDefaultPlayback('3');
   assert.equal(loadDefaultPlayback(), '3');
   assert.match(document.cookie, /^StreamType=3;/);
+});
+
+
+test("MP4 persists even if iframe cookie access throws", (t)=>{
+ const previousStorage=globalThis.localStorage,previousDocument=globalThis.document;
+ t.after(()=>{globalThis.localStorage=previousStorage;if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;});
+ const values=new Map();globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
+ globalThis.document={set cookie(_){throw new Error("blocked")}};
+ saveDefaultPlayback("mp4");assert.equal(loadDefaultPlayback(),"mp4");assert.equal(values.get("defaultPlaybackMode"),'"mp4"');
 });

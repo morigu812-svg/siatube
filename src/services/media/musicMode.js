@@ -1,6 +1,7 @@
 import { normalizeKazuEmbeddedRaster } from "./thumbnailDisplay.js";
 import { kazuThumbnailWidth } from "./thumbnailQuality.js";
 import { kazuChannelIcon } from "../api/siatubeAdapters.js";
+import { kazuReportError } from "../diagnostics/errorReporter.js";
 
 // Work with provider-supplied image bytes; never resize or recompress.
 function musicImageSource(value){
@@ -52,18 +53,21 @@ export function musicThumbnailSources(row,id){
   }
   return rankMusicImages(entries,true);
 }
-export function musicAvatarSources(row){
-  if(!row||typeof row!=="object")return [];
+export function musicAvatarSources(row,depth=0){
+  if(!row||typeof row!=="object"||depth>2)return [];
   const author=row.author&&typeof row.author==="object"?row.author:{};
   const channel=row.channel&&typeof row.channel==="object"?row.channel:{};
   const primary=kazuChannelIcon(row);
   const alternatives=rankMusicImages(collectMusicImages([
     row.channelIcon,row.channelIcons,row.channelThumbnail,row.channelThumbnails,row.channelAvatar,row.channelAvatarUrl,
     row.authorIcon,row.authorThumbnail,row.authorThumbnails,row.avatar,row.avatars,row.avatarUrl,row.icon,row.icons,row.iconUrl,
-    author.avatar,author.avatars,author.avatarUrl,author.thumbnail,author.thumbnails,author.icon,author.icons,author.channelIcons,
+    author.collaborators?.[0]?.thumbnail,author.avatar,author.avatars,author.avatarUrl,author.thumbnail,author.thumbnails,author.icon,author.icons,author.channelIcons,
     channel.avatar,channel.avatars,channel.avatarUrl,channel.thumbnail,channel.thumbnails,channel.icon,channel.icons,channel.channelIcons
   ]),true);
-  return [...new Set([primary,...alternatives].filter(Boolean))];
+  const nested=[row.data,row.video,row.result].flatMap(item=>item&&typeof item==="object"&&!Array.isArray(item)?musicAvatarSources(item,depth+1):[]);
+  const all=[primary,...alternatives,...nested].filter(Boolean);
+  // Use existing embedded image bytes first when available; never fetch through an alternate route.
+  return [...new Set([...all.filter(src=>src.startsWith("data:image/")),...all])];
 }
 export function musicChannelIdentity(row){
   const candidates=[row.channelId,row.authorId,row.author?.channelId,row.author?.id,row.channel?.channelId,row.channel?.id,row.handle,row.author?.handle,row.channel?.handle];
@@ -140,6 +144,7 @@ export async function hydrateMusicAvatars(rows,fetchChannel,fetchVideo,signal){
         // source if the provider's video metadata actually contains one.
         if(typeof fetchVideo==="function"){
           const sources=await resolve("video:"+row.id,()=>fetchVideo(row.id,options));
+          if(signal.aborted||state.stopped)return;
           applyMusicAvatars(row,sources,signal);
         }
         row.avatarLookupDone=true;
@@ -343,8 +348,10 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
         finally{if(seq===this.sequence){this.loading=false;this.controller=null;if(this.section==="bgm")return;const avatars=new AbortController();this.avatarController=avatars;void hydrateMusicAvatars(this.rows,fetchChannel,fetchVideo,avatars.signal)}}
       },
       onAvatarError(row,event){
-        const current=event?.target?.getAttribute("src");
+        const current=event?.currentTarget?.getAttribute("src")||event?.target?.getAttribute("src");
+        if(row.avatar!==current)return;
         if(!failMusicAvatar(row,current))return;
+        kazuReportError({code:"NETWORK_ERROR"},{operation:"channel",page:"other"});
         const controller=this.avatarController;
         if(controller&&!controller.signal.aborted)void hydrateMusicAvatars([row],fetchChannel,fetchVideo,controller.signal);
       },
@@ -364,7 +371,7 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
       closePlayer(){const next={...this.$route.query};delete next.v;this.$router.push({name:"Music",query:next})}
     },
     render(){
-      const avatar=row=>h("span",{class:"kazu-music-avatar","aria-hidden":"true"},row.avatar?h("img",{key:row.avatar,src:row.avatar,alt:"",loading:"lazy",decoding:"async",onError:event=>this.onAvatarError(row,event)}):String(row.channel||"♫").slice(0,1));
+      const avatar=row=>h("span",{class:"kazu-music-avatar","aria-hidden":"true"},row.avatar?h("img",{key:row.avatar,src:row.avatar,alt:"",loading:row.id===this.videoId?"eager":"lazy",decoding:"async",onError:event=>this.onAvatarError(row,event)}):h("span",{style:"color:var(--text-primary,#fff);font-weight:600;line-height:1"},Array.from(row.channel||"♫")[0]));
       const thumbnail=row=>h("div",{class:"kazu-music-thumb"},[
         row.thumbnail?h("img",{key:row.thumbnail,src:row.thumbnail,alt:"",loading:"lazy",decoding:"async",referrerpolicy:"no-referrer",onError:event=>advanceMusicImage(row,"thumbnail",event.target.getAttribute("src")),onLoad:event=>{const image=event.target,src=image.getAttribute("src");if(/^https:\/\/i\.ytimg\.com\/vi_webp\//i.test(src||"")&&image.naturalWidth>0&&image.naturalWidth<320)advanceMusicImage(row,"thumbnail",src)}}):h("span",{class:"kazu-music-placeholder"},"♫"),
         row.duration?h("span",{class:"kazu-music-duration"},row.duration):null]);
@@ -392,7 +399,7 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
       const status=this.loading?skeleton:this.error?h("div",{class:"kazu-music-status",role:"alert"},[h("p",null,this.error),h("button",{type:"button",onClick:()=>this.loadMusic(this.query)},"再試行")]):!this.rows.length?h("p",{class:"kazu-music-status"},this.section==="history"?"再生履歴はまだありません。":"ミュージックビデオが見つかりませんでした。"):h("div",{class:listClass},this.rows.map(card));
       const browse=h("div",{class:"kazu-music-feed"},[
         h("nav",{class:"kazu-music-chips","aria-label":"カテゴリ"},[chip("","すべて"),h("button",{type:"button",class:{active:this.section==="bgm"},onClick:()=>this.navigate("","bgm"),"aria-pressed":this.section==="bgm"},"LINK BASE BGM"),...musicSections.slice(1).map(([q,label])=>chip(q,label))]),
-        this.section==="history"?h("h2",{style:"font-size:20px;margin:12px 0"},"再生履歴"):null,status,h("small",{class:"kazu-music-release"},"KazuMusic v2.2.72")]);
+        this.section==="history"?h("h2",{style:"font-size:20px;margin:12px 0"},"再生履歴"):null,status,h("small",{class:"kazu-music-release"},"KazuMusic v2.2.74")]);
       const watch=selected?h("div",{class:"kazu-music-feed"},[h("div",{class:"kazu-music-watch"},[
         h("section",{class:"kazu-music-watch-primary"},[
           h("div",{class:"kazu-music-watch-player"},[h(StreamPlayer,{key:selected.id,videoId:selected.id,videoTitle:selected.title,videoArtist:selected.channel,videoThumbnail:selected.thumbnail})]),

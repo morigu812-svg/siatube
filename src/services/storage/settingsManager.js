@@ -71,14 +71,18 @@ function getCookie(name) {
  * デフォルト再生方式を保存
  * @param {string} mode
  */
+let kazuPlaybackSessionMode = null;
 export function saveDefaultPlayback(mode) {
+  const value=String(mode);
+  if(!['1','2','3','mp4'].includes(value))return;
+  kazuPlaybackSessionMode=value;
+  safeSetItem(STORAGE_KEYS.DEFAULT_PLAYBACK,value);
   try {
-    setCookie('StreamType', mode, 3650); // ほぼ永久
-    safeSetItem(STORAGE_KEYS.DEFAULT_PLAYBACK, String(mode));
+    setCookie('StreamType', value, 3650); // optional legacy cookie
   } catch (e) {
     console.error('saveDefaultPlayback error', e);
   }
-  try { window.dispatchEvent(new CustomEvent('kazu-playback-mode-changed')); } catch {}
+  try { window.dispatchEvent(new CustomEvent('kazu-playback-mode-changed',{detail:{mode:value}})); } catch {}
 }
 
 /**
@@ -88,10 +92,11 @@ export function saveDefaultPlayback(mode) {
 export function loadDefaultPlayback() {
   try {
     const fromStorage = safeGetItem(STORAGE_KEYS.DEFAULT_PLAYBACK, null);
-    if (fromStorage !== null && fromStorage !== undefined && fromStorage !== '') return String(fromStorage);
+    if (['1','2','3','mp4'].includes(String(fromStorage))) return String(fromStorage);
+    if (kazuPlaybackSessionMode) return kazuPlaybackSessionMode;
 
     const cookieMode = getCookie('StreamType');
-    if (cookieMode) {
+    if (['1','2','3','mp4'].includes(cookieMode)) {
       safeSetItem(STORAGE_KEYS.DEFAULT_PLAYBACK, String(cookieMode));
       return cookieMode;
     }

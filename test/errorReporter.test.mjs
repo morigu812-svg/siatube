@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {kazuDiagnosticRecord,kazuDiagnosticApiOperation} from "../src/services/diagnostics/errorReporter.js";
 test("privacy and canonical HTTP status",()=>{
  const event=kazuDiagnosticRecord({code:"HTTP_ERROR",status:403,message:"secret"},{operation:"search",page:"search",transport:"jsonp"});
- assert.deepEqual(event,{version:"2.2.73",page:"search",operation:"search",code:"HTTP_ERROR",status:403,transport:"jsonp",count:1});
+ assert.deepEqual(event,{version:"2.2.74",page:"search",operation:"search",code:"HTTP_ERROR",status:403,transport:"jsonp",count:1});
  assert.equal(kazuDiagnosticApiOperation("https://x.test/api/video/private?q=secret"),"video");
  assert.equal(kazuDiagnosticRecord({name:"AbortError"}),null);
  const row=new Function(readFileSync(new URL("../deploy/error-logger/Code.gs",import.meta.url),"utf8")+";return kazuLogRow;")();
@@ -27,7 +27,7 @@ test("auto-send does not require a checkbox or writable storage, but respects op
 
 test("diagnostic POST waits for explicit acknowledgement and rejects receiver errors",async()=>{
  const source=readFileSync(new URL("../src/services/diagnostics/errorReporter.js",import.meta.url),"utf8").replaceAll("export async function ","async function ").replaceAll("export function ","function ");
- const events=[{version:"2.2.73",page:"other",operation:"test",code:"TEST",status:0,transport:"none",count:1}];
+ const events=[{version:"2.2.74",page:"other",operation:"test",code:"TEST",status:0,transport:"none",count:1}];
  let options; const build=fetch=>new Function("fetch",source+";return kazuSendDiagnosticBatch;")(fetch);
  const send=build(async(url,opts)=>{options=opts;return {ok:true,json:async()=>({ok:true,saved:1})}});
  assert.equal((await send(events)).saved,1);assert.equal(options.mode,"cors");assert.equal(options.redirect,"follow");assert.deepEqual(JSON.parse(options.body).events,events);

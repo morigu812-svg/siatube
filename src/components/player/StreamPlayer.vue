@@ -17,7 +17,8 @@
 </template>
 
 <script setup>
-import { ref, shallowRef, watch, onMounted } from "vue";
+import { ref, shallowRef, watch, onMounted, onBeforeUnmount } from "vue";
+import { loadDefaultPlayback } from "@/services/storage/settingsManager.js";
 import AmbientLight from "./AmbientLight.vue";
 import StreamType1 from "./StreamType1.vue";
 import StreamType2 from "./StreamType2.vue";
@@ -38,27 +39,15 @@ const props = defineProps({
 const emit = defineEmits(["ended", "play-autoplay-candidate", "autoplay-no-suitable-video"]);
 
 function getDefaultStreamType() {
-  try {
-    // streamType が指定されている場合はそれを使用
-    if (props.streamType) {
-      return props.streamType;
-    }
-    // localStorage から読み込む
-    const fromStorage = localStorage.getItem("defaultPlaybackMode");
-    if (fromStorage) {
-      return fromStorage;
-    }
-    // Cookie からの読み込みも試みる
-    const match = document.cookie.match(
-      new RegExp("(^| )StreamType=([^;]+)")
-    );
-    if (match) {
-      return decodeURIComponent(match[2]);
-    }
-  } catch (e) {
-    console.warn("getDefaultStreamType error:", e);
-  }
-  return "1";
+  return ['1','2','3','mp4'].includes(props.streamType) ? props.streamType : loadDefaultPlayback();
+}
+function syncDefaultStreamType(event) {
+  if (props.streamType) return;
+  const mode=event?.detail?.mode;
+  currentStreamType.value=['1','2','3','mp4'].includes(mode)?mode:getDefaultStreamType();
+}
+function syncStoredStreamType(event) {
+  if(event.key==='defaultPlaybackMode'||event.key===null)syncDefaultStreamType();
 }
 
 const currentStreamType = ref(getDefaultStreamType());
@@ -96,6 +85,8 @@ function onAutoplayNoSuitableVideo() {
 }
 
 onMounted(() => {
+  window.addEventListener('kazu-playback-mode-changed',syncDefaultStreamType);
+  window.addEventListener('storage',syncStoredStreamType);
   // マウント時に streamType prop が empty な場合、localStorage から読み込む
   if (!props.streamType) {
     const defaultType = getDefaultStreamType();
@@ -107,13 +98,16 @@ onMounted(() => {
   });
 });
 
+onBeforeUnmount(()=>{
+  window.removeEventListener('kazu-playback-mode-changed',syncDefaultStreamType);
+  window.removeEventListener('storage',syncStoredStreamType);
+});
+
 watch(
   () => props.streamType,
   (newType) => {
     console.log("[StreamPlayer] props.streamType changed", { newType });
-    if (newType) {
-      currentStreamType.value = newType;
-    }
+    currentStreamType.value = getDefaultStreamType();
   }
 );
 
