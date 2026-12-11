@@ -14,9 +14,13 @@ export function useSidebar(route) {
     sidebarOpen.value = route.path !== "/watch" && window.innerWidth >= EXPANDED_SIDEBAR_WIDTH;
   }
 
+  function closeMobileMusicMenu(){if(route.path==="/music"&&window.innerWidth<=789)sidebarOpen.value=false;}
+  window.addEventListener("kazu-music-close-menu",closeMobileMusicMenu);
+  watch(()=>route.fullPath,closeMobileMusicMenu);
   window.addEventListener("resize", updateSidebarByWidth);
   onBeforeUnmount(() => {
     window.removeEventListener("resize", updateSidebarByWidth);
+    window.removeEventListener("kazu-music-close-menu",closeMobileMusicMenu);
   });
 
   // Restore the user's sidebar state when leaving the watch page.
