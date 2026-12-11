@@ -1,3 +1,8 @@
+import { createVNode } from "vue";
+import { createKazuMusicView } from "@/services/media/musicMode.js";
+import { search } from "@/services/api/siatubeApi.js";
+import { loadSharedTrendData } from "@/services/media/sharedTrendData.js";
+import StreamPlayer from "@/components/player/StreamPlayer.vue";
 import { createRouter, createWebHistory } from "vue-router";
 import { guardShortsEntry } from "./shortsEntry.js";
 import HomeView from "@/views/HomeView.vue";
@@ -13,6 +18,7 @@ import DownloadsView from "@/views/DownloadsView.vue";
 import SettingsView from "@/views/SettingsView.vue";
 
 const routes = [
+  { path: '/music', name: 'Music', component: createKazuMusicView(createVNode, search, loadSharedTrendData, StreamPlayer), props: route => ({ query: route.query.q || '' }) },
   {
     path: "/", 
     name: "Home",

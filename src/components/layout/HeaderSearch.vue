@@ -2,6 +2,7 @@
   <div class="header-wrapper fixed-header">
     <button
       type="button"
+      v-if="$route.path !== '/music'"
       class="toggle-sidebar-button"
       @click="toggleSidebar"
       aria-label="サイドバーを切り替え"
@@ -34,12 +35,13 @@
     <button
       type="button"
       class="home-button header-brand"
-      @click="$router.push('/')"
+      @click="$router.push($route.path === '/music' ? '/music' : '/')"
       aria-label="トップページへ戻る"
     >
       <span class="brand-play-icon" aria-hidden="true"></span>
-      <span class="brand-name"><span class="brand-main">Kazu Tube</span><small>for LINK BASE</small></span>
+      <span class="brand-name"><span class="brand-main">{{ $route.path === '/music' ? 'KazuTubeMusic' : 'Kazu Tube' }}</span><small>for LINK BASE</small></span>
     </button>
+    <button type="button" style="flex-shrink:0;border:1px solid var(--border-color);border-radius:999px;background:var(--bg-secondary);color:var(--text-primary);padding:8px 10px;min-height:40px;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer" @click="$router.push($route.path === '/music' ? '/' : '/music')" :aria-label="$route.path === '/music' ? 'Kazu Tubeに切り替え' : 'KazuTubeMusicに切り替え'">{{ $route.path === '/music' ? 'Tube' : '♫ Music' }}</button>
     <form
       @submit.prevent="submitSearch"
       class="header-search"
@@ -54,7 +56,7 @@
         @keydown.esc.prevent="closeSearchSuggestions"
         @keydown.down.prevent="moveSelection(1)"
         @keydown.up.prevent="moveSelection(-1)"
-        @keydown.enter.prevent="onEnter"
+        @keydown.enter="onEnter"
         placeholder="キーワードを入力..."
         autocomplete="off"
         class="search-input"
@@ -266,7 +268,10 @@ const moveSelection = (delta) => {
 /**
  * Enter キーで検索
  */
-const onEnter = () => {
+const onEnter = (event) => {
+  if (event?.isComposing || event?.keyCode === 229) return;
+  event?.preventDefault();
+  event?.target?.blur();
   submitSearch();
 };
 
@@ -282,6 +287,7 @@ const onSuggestionClick = (index) => {
  * 検索を実行
  */
 const submitSearch = () => {
+  searchFormRef.value?.querySelector('input')?.blur();
   cancelSuggestions();
   const trimmed = query.value.trim();
   if (!trimmed) return;

@@ -6,12 +6,12 @@
     @toggle-sidebar="handleToggleSidebar"
     :sidebar-open="sidebarOpen"
   />
-  <Sidebar :open="sidebarOpen" :is-watch-page="route.path === '/watch'" />
+  <Sidebar v-if="route.path !== '/music'" :open="sidebarOpen" :is-watch-page="route.path === '/watch'" />
   <div v-if="guardProgressMessage" class="guard-progress" role="status" aria-live="polite">
     <span class="kazu-inline-skeleton" aria-hidden="true"></span>
     {{ guardProgressMessage }}
   </div>
-  <main class="app-content" :class="{ 'sidebar-closed': !sidebarOpen, 'watch-page': route.path === '/watch', 'design-home': route.path === '/', 'design-search': route.path === '/search' }">
+  <main class="app-content" :class="{ 'sidebar-closed': !sidebarOpen || route.path === '/music', 'watch-page': route.path === '/watch', 'design-home': route.path === '/', 'design-search': route.path === '/search' }">
     <div v-if="updateAvailable && temporaryUpdateError" class="version-warning" role="alert">
       <div>
         <strong>自動更新に失敗しました</strong>
@@ -102,7 +102,7 @@ const {
 
 function onSearch(keyword) {
   if (!keyword || !keyword.trim()) return;
-  router.push({ path: "/search", query: { q: keyword.trim() } });
+  router.push({ path: route.path === "/music" ? "/music" : "/search", query: { q: keyword.trim() } });
 }
 
 function toggleDarkMode(isDarkMode) {

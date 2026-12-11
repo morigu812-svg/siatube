@@ -114,7 +114,7 @@ export function createKazuShortsView(h, search, StreamPlayer, loadDefaultPlaybac
     render(){
       const button=(text,aria,handler,disabled=false)=>h("button",{type:"button","aria-label":aria,onClick:handler,disabled},text);
       const heading=h("header",{class:"shorts-topic-header"},[
-        h("form",{class:"shorts-topic-form",onSubmit:event=>{event.preventDefault();this.submitKeyword()}},[
+        h("form",{class:"shorts-topic-form",onSubmit:event=>{event.preventDefault();event.currentTarget?.querySelector("input")?.blur();this.submitKeyword()}},[
           h("input",{type:"search",value:this.keywordDraft,placeholder:"ショートのキーワード","aria-label":"ショートのキーワード",maxlength:120,onInput:event=>{this.keywordDraft=event.target.value}}),
           h("button",{type:"submit"},"検索"),
           this.keyword||this.keywordDraft?h("button",{type:"button",onClick:()=>this.submitKeyword(""),"aria-label":"キーワードを解除"},"×"):null
