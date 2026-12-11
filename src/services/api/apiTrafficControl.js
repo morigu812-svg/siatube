@@ -26,9 +26,11 @@ export function kazuRateMessage(seconds) {
 export function createKazuApiTraffic({
   now = Date.now, sleep, makeAbort, makeController = () => new AbortController(),
   maxConcurrent = 2, maxWait = 60000, cacheLimit = 12, minSpacing = 0,
+  onRateLimitWait,
 }) {
   let cooldownUntil = 0, consecutiveLimits = 0, active = 0, nextStartAt=0, cooldownStatus=429;
   const waiting = [], cache = new Map(), flights = new Map();
+  let lastRateLimitWaitUntil = null;
   const remaining = () => Math.max(0,cooldownUntil-now());
   function record(value) {
     if (kazuIsRateLimited(value)||kazuIsTemporaryServiceFailure(value)) {
@@ -48,6 +50,12 @@ export function createKazuApiTraffic({
     const start = now();
     while (remaining() > 0) {
       const ms = remaining();
+      // Observe the existing cooldown once per deadline. Cleanup must never
+      // change Retry-After, pacing, retry budgets, or the wait itself.
+      if(cooldownStatus===429 && lastRateLimitWaitUntil!==cooldownUntil){
+        lastRateLimitWaitUntil=cooldownUntil;
+        try{onRateLimitWait?.()}catch{}
+      }
       onState?.("cooldown");
       if (ms > maxWait-(now()-start)) throw waitError();
       await sleep(ms,signal);

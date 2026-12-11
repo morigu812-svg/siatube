@@ -57,3 +57,31 @@ test("temporary service unavailability respects Retry-After and pacing",async()=
  assert.deepEqual(starts,[0,8000,8300]);
  assert.equal(kazuMetadataCacheTtl("/api/channel/UCexample"),180000);
 });
+
+test("rate-limit wait triggers cleanup once per shared deadline without shortening Retry-After",async()=>{
+ let now=0,clears=0;
+ const sleepers=[];
+ const gate=createKazuApiTraffic({now:()=>now,sleep:ms=>new Promise(resolve=>sleepers.push({ms,resolve})),makeAbort:abort,onRateLimitWait:()=>{clears++;gate.clearCache()}});
+ await gate.run(async()=>({status:429,retryAfter:8}));
+ assert.equal(clears,0);
+ const a=gate.wait(),b=gate.wait();
+ assert.equal(clears,1);
+ assert.deepEqual(sleepers.map(x=>x.ms),[8000,8000]);
+ assert.equal(gate.remaining(),8000);
+ now=8000;sleepers.splice(0).forEach(x=>x.resolve());
+ await Promise.all([a,b]);
+ await gate.run(async()=>({status:429,retryAfter:2}));
+ const c=gate.wait();
+ assert.equal(clears,2);assert.equal(gate.remaining(),2000);
+ now=10000;sleepers.splice(0).forEach(x=>x.resolve());await c;
+ await gate.run(async()=>({status:503,retryAfter:3}));
+ const d=gate.wait();
+ assert.equal(clears,2);assert.equal(gate.remaining(),3000);
+ now=13000;sleepers.splice(0).forEach(x=>x.resolve());await d;
+});
+test("a failing cleanup callback cannot interrupt a rate-limit wait",async()=>{
+ let now=0;
+ const gate=createKazuApiTraffic({now:()=>now,sleep:async ms=>{now+=ms},makeAbort:abort,onRateLimitWait:()=>{throw Error("cleanup failed")}});
+ await gate.run(async()=>({status:429,retryAfter:4}));
+ await gate.wait();assert.equal(now,4000);
+});

@@ -1,5 +1,5 @@
 import { SIATUBE_API_ORIGIN } from "../../config/api.js";
-import { kazuReportApiError } from "../diagnostics/errorReporter.js";
+import { kazuReportApiError, kazuClearMusicCachesOnError } from "../diagnostics/errorReporter.js";
 import { createKazuApiTraffic, kazuIsRateLimited, kazuMetadataCacheTtl, kazuRateMessage } from "./apiTrafficControl.js";
 import { guardedGet } from "../guard/guarded-request.js";
 import { redactGuardPayload, redactGuardUrl } from "../guard/guard-session.js";
@@ -481,7 +481,7 @@ function delay(ms, signal) {
 /**
  * Perform a GET request against the configured SiaTube origin and parse JSON.
  */
-const kazuApiTraffic = createKazuApiTraffic({sleep:delay,makeAbort:abortError,minSpacing:300,cacheLimit:20});
+const kazuApiTraffic = createKazuApiTraffic({sleep:delay,makeAbort:abortError,minSpacing:300,cacheLimit:20,onRateLimitWait:()=>kazuClearMusicCachesOnError({status:429,code:"RATE_LIMITED"})});
 export function clearApiResponseCache() { kazuApiTraffic.clearCache(); }
 export async function getJson(path, options = {}) {
   let timeout=normalizeTimeout(options.timeout);
