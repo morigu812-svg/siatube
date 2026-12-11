@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {kazuDiagnosticRecord,kazuDiagnosticApiOperation,kazuDiagnosticPage,kazuDiagnosticVueContext} from "../src/services/diagnostics/errorReporter.js";
 test("privacy and canonical HTTP status",()=>{
  const event=kazuDiagnosticRecord({code:"HTTP_ERROR",status:403,message:"secret"},{operation:"search",page:"search",transport:"jsonp"});
- assert.deepEqual(event,{version:"2.2.97",page:"search",operation:"search",code:"HTTP_ERROR",status:403,transport:"jsonp",count:1});
+ assert.deepEqual(event,{version:"2.2.98",page:"search",operation:"search",code:"HTTP_ERROR",status:403,transport:"jsonp",count:1});
  assert.equal(kazuDiagnosticApiOperation("https://x.test/api/video/private?q=secret"),"video");
  assert.equal(kazuDiagnosticRecord({name:"AbortError"}),null);
  const row=new Function(readFileSync(new URL("../deploy/error-logger/Code.gs",import.meta.url),"utf8")+";return kazuLogRow;")();
@@ -70,5 +70,36 @@ test("error cache cleanup is scoped to Music and leaves persistent data and poli
    assert.ok(caches.every(cache=>cache.size===0));
   }
   assert.deepEqual(history,["song"]);assert.deepEqual(settings,{quality:"720p"});assert.equal(cooldown.remaining,60);
+ }finally{kazuRegisterMusicCacheCleanup([]);}
+});
+
+test("Music cleanup shows one nonblocking success notice only after completed cleanup",async(t)=>{
+ const {kazuRegisterMusicCacheCleanup,kazuClearMusicCachesOnError}=await import("../src/services/diagnostics/errorReporter.js");
+ t.mock.timers.enable({apis:["setTimeout"]});
+ let notice=null,appends=0,clears=0;
+ const doc={
+  getElementById:id=>notice?.id===id?notice:null,
+  createElement:()=>({style:{},setAttribute(){},remove(){notice=null}}),
+  body:{appendChild(element){notice=element;appends++}}
+ };
+ const music={getAttribute:()=> "music",ownerDocument:doc},tube={getAttribute:()=>null,ownerDocument:doc};
+ kazuRegisterMusicCacheCleanup([()=>{clears++}]);
+ try{
+  assert.equal(kazuClearMusicCachesOnError({status:503},tube),false);
+  assert.equal(kazuClearMusicCachesOnError({name:"AbortError"},music),false);
+  assert.equal(kazuClearMusicCachesOnError({code:"TEST"},music),false);
+  assert.equal(notice,null);
+  assert.equal(kazuClearMusicCachesOnError({status:503},music),true);
+  assert.equal(notice.textContent,"キャッシュを削除しました");
+  assert.equal(kazuClearMusicCachesOnError({status:503},music),true);
+  assert.equal(appends,1);assert.equal(clears,2);
+  t.mock.timers.tick(3000);
+  assert.equal(notice,null);
+  kazuRegisterMusicCacheCleanup([()=>{throw Error("cleanup failed")}]);
+  assert.equal(kazuClearMusicCachesOnError({status:503},music),false);
+  assert.equal(notice,null);
+  kazuRegisterMusicCacheCleanup([]);
+  assert.equal(kazuClearMusicCachesOnError({status:503},music),false);
+  assert.equal(notice,null);
  }finally{kazuRegisterMusicCacheCleanup([]);}
 });

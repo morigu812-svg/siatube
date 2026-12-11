@@ -1,4 +1,4 @@
-const KAZU_DIAGNOSTIC_VERSION="2.2.97";
+const KAZU_DIAGNOSTIC_VERSION="2.2.98";
 // Clear only disposable application data. Never reset authorization, traffic
 // cooldowns, failure state, saved history, preferences, or active playback.
 let kazuMusicCacheClearers=[];
@@ -8,8 +8,31 @@ export function kazuRegisterMusicCacheCleanup(clearers){
 export function kazuClearMusicCachesOnError(error, root=globalThis.document?.documentElement){
   if(root?.getAttribute?.("data-kazu-edition")!=="music")return false;
   if(error?.name==="AbortError"||["ABORTED","TEST"].includes(error?.code))return false;
-  for(const clear of kazuMusicCacheClearers){try{clear()}catch{}}
-  return true;
+  if(!kazuMusicCacheClearers.length)return false;
+  let complete=true;
+  for(const clear of kazuMusicCacheClearers){try{clear()}catch{complete=false}}
+  if(complete){try{kazuShowMusicCacheCleared(root?.ownerDocument)}catch{}}
+  return complete;
+}
+let kazuMusicCacheNoticeTimer=null;
+function kazuShowMusicCacheCleared(doc){
+  if(!doc?.body)return;
+  const id="kazu-music-cache-cleared-notice";
+  let notice=doc.getElementById(id);
+  if(!notice){
+    notice=doc.createElement("div");
+    notice.id=id;
+    notice.setAttribute("role","status");
+    notice.setAttribute("aria-live","polite");
+    notice.style.cssText="position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);z-index:2147483647;max-width:calc(100vw - 32px);box-sizing:border-box;padding:11px 18px;border-radius:12px;background:#242424;color:#fff;box-shadow:0 4px 18px #0003;font:500 14px/1.4 system-ui,sans-serif;text-align:center;pointer-events:none;";
+    doc.body.appendChild(notice);
+    notice.textContent="キャッシュを削除しました";
+  }
+  if(kazuMusicCacheNoticeTimer!==null)clearTimeout(kazuMusicCacheNoticeTimer);
+  kazuMusicCacheNoticeTimer=setTimeout(()=>{
+    notice.remove();
+    kazuMusicCacheNoticeTimer=null;
+  },3000);
 }
 
 const KAZU_DIAG_PAGES=["home","search","watch","channel","playlist","subscriptions","playlists","history","settings","other"];
