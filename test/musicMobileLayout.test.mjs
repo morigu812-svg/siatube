@@ -32,3 +32,15 @@ test("phone stylesheet covers music displays while preserving desktop",()=>{
  const feed=tree.children.find(n=>n?.props?.class==="kazu-music-feed");
  assert.ok(feed.children.some(n=>n?.props?.class==="kazu-mobile-page-title"));
 });
+
+test("narrow music panels reserve channel width and move actions below long names",()=>{
+ const vm={...view.data(),query:"",section:"",videoId:rows[0].id,rows:[{...rows[0],channel:"優里 Official YouTube Channel",stats:"2.3億回視聴"}]};
+ for(const [k,get] of Object.entries(view.computed))Object.defineProperty(vm,k,{get:()=>get.call(vm)});
+ const tree=view.render.call(vm);
+ const styles=tree.children.find(n=>n?.type==="style").children;
+ for(const marker of ['grid-template-areas:"avatar channel" "avatar stats" "back back"','grid-area:channel;display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis','grid-column:1 / -1;grid-row:1','@media(max-width:260px)'])assert.ok(styles.includes(marker),marker);
+ const find=(n,p)=>!n||typeof n!=="object"?null:p(n)?n:(Array.isArray(n.children)?n.children:[]).map(child=>find(child,p)).find(Boolean)||null;
+ const info=find(tree,n=>n.props?.class==="kazu-music-watch-info");
+ assert.equal(info.children[1].props.title,"優里 Official YouTube Channel");
+ assert.equal(info.children[1].children,"優里 Official YouTube Channel");
+});
