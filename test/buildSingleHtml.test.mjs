@@ -48,6 +48,9 @@ ${externalTags.join("\n")}
   const music = await readFile(join(dist, "kazutube-music-full.html.txt"), "utf8");
   assert.ok(music.includes('<html data-kazu-edition="music">'));
   assert.ok(music.includes('<title>KazuMusic</title>'));
+  assert.ok(music.includes('id="kazu-music-audio-session"'));
+  assert.ok(music.includes('navigator.audioSession.type="playback"'));
+  assert.ok(!output.includes('kazu-music-audio-session'));
   assert.ok(!music.includes('KazuTubeMusic'));
   assert.ok(music.includes('<script type="module">console.log("<\\/script>");</script>'));
   assert.equal(await readFile(join(dist, "index.html"), "utf8"), html);

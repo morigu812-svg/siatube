@@ -315,7 +315,8 @@ function createMp4AudioMasterPlayback({
   let disposed = false, wantsPlay = false, timer = null, generation = 0;
   let baseRate = Number(playbackRate) > 0 ? Number(playbackRate) : 1;
   let userSeeking = false, internalVideoSeek = null, audioTarget = null;
-  let videoHeld = false, audioHeldForSeek = false;
+  let videoHeld = false, audioHeldForSeek = false, backgroundVideoHeld = false;
+  const musicDocument = globalThis.document?.documentElement?.dataset?.kazuEdition === "music" ? globalThis.document : null;
   let audioClock = 0, audioAdvancedAt = performance.now();
   let lastForwardSync = -Infinity, lagSince = null;
   const pending = new Map(), internalPauses = new Map(), listeners = [];
@@ -341,7 +342,7 @@ function createMp4AudioMasterPlayback({
     generation++;
     clearTimeout(timer); timer = null;
     pending.clear();
-    videoHeld = audioHeldForSeek = false;
+    videoHeld = audioHeldForSeek = backgroundVideoHeld = false;
     internalPause(video);
     internalPause(audio);
     resetVideoRate();
@@ -373,6 +374,26 @@ function createMp4AudioMasterPlayback({
     videoHeld = true;
     resetVideoRate();
     internalPause(video);
+  }
+  // Music can keep an already-playing audible track while the OS suspends
+  // the silent video. Never restart paused audio or override user/OS audio stops.
+  function syncBackgroundVideo() {
+    if (!musicDocument || !wantsPlay || audio.paused || audio.ended) return false;
+    if (musicDocument.hidden) {
+      backgroundVideoHeld = true;
+      if (!videoHeld || !video.paused) holdVideo();
+      return true;
+    }
+    if (backgroundVideoHeld) {
+      backgroundVideoHeld = false;
+      if (!video.ended && Number.isFinite(audio.currentTime) &&
+          video.currentTime < audio.currentTime - 0.15 && video.readyState >= 1) {
+        // Restore only the silent picture, not the audio clock.
+        try { internalVideoSeek = audio.currentTime; video.currentTime = audio.currentTime; }
+        catch { internalVideoSeek = null; }
+      }
+    }
+    return false;
   }
   function applyAudioTarget() {
     if (audioTarget === null || audio.readyState < 1 || audio.seeking) return;
@@ -454,6 +475,7 @@ function createMp4AudioMasterPlayback({
       interrupted({name:"NotAllowedError",message:"Audio playback interrupted"}, audio);
       return;
     }
+    if (syncBackgroundVideo()) return;
     if (video.paused && !videoHeld && !video.ended && !pending.has(video)) { pause(); return; }
     const t = now(), a = Number(audio.currentTime), v = Number(video.currentTime);
     if (!Number.isFinite(a) || !Number.isFinite(v)) return;
@@ -491,6 +513,7 @@ function createMp4AudioMasterPlayback({
     setRate(video, baseRate * (1 + adjustment));
   }
 
+  if (musicDocument?.addEventListener) listen(musicDocument, "visibilitychange", sample);
   listen(video, "play", () => { if (!video.paused) play(); });
   for (const media of [video, audio]) {
     listen(media, "pause", () => {
@@ -499,7 +522,7 @@ function createMp4AudioMasterPlayback({
       if (!wantsPlay || !media.paused || media.ended) return;
       if (media === audio && !userSeeking && !audioHeldForSeek) {
         interrupted({name:"NotAllowedError",message:"Audio playback interrupted"}, audio);
-      } else if (media === video && !videoHeld) pause();
+      } else if (media === video && !videoHeld && !syncBackgroundVideo()) pause();
     });
     listen(media, "error", () => { if (wantsPlay) pause(); });
   }

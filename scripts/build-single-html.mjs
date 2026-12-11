@@ -43,5 +43,6 @@ const markup=html.slice(0,split)
   .replace(/(<meta\s+(?:property|name)="(?:og|twitter):title"\s+content=")[^"]*(")/gi,'$1KazuMusic$2')
   .replace(/(<meta\s+(?:property|name)="(?:og|twitter):description"\s+content=")[^"]*(")/gi,'$1ミュージックビデオ専用の音楽動画サービス。$2')
   .replace(/("description":\s*")[^"]*(")/i,'$1ミュージックビデオ専用の音楽動画サービス。$2');
-const musicHtml=markup+html.slice(split);
+const musicAudioSessionScript = "<script id=\"kazu-music-audio-session\">\n(function(){\n  // Standard Audio Session API: classify actual music playback, without forcing\n  // playback or overriding browser interruption and autoplay decisions.\n  document.addEventListener(\"play\",function(event){\n    const media=event.target;\n    if(!media||![\"AUDIO\",\"VIDEO\"].includes(media.tagName)||media.muted||media.volume===0)return;\n    try{if(navigator.audioSession)navigator.audioSession.type=\"playback\";}catch{}\n  },true);\n})();\n</script>";
+const musicHtml=markup.replace(/<\/head>/i,()=>musicAudioSessionScript+'\n</head>')+html.slice(split);
 await writeFile(new URL("kazutube-music-full.html.txt",dist),musicHtml);

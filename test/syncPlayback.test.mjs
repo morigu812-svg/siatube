@@ -49,7 +49,9 @@ function harness(t, options = {}) {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 10_000 });
   t.mock.method(performance, "now", () => Date.now());
   const original = Object.getOwnPropertyDescriptor(globalThis, "document");
-  Object.defineProperty(globalThis, "document", { configurable: true, value: { createElement: () => ({}) } });
+  const doc = Object.assign(new EventTarget(), { createElement: () => ({}), hidden: false,
+    documentElement: { dataset: { kazuEdition: options.musicEdition ? "music" : "tube" } } });
+  Object.defineProperty(globalThis, "document", { configurable: true, value: doc });
   const video = new Media(), audio = new Media();
   const errors = [], drifts = [];
   const controller = createSyncPlayback({ video, audio,
@@ -60,7 +62,7 @@ function harness(t, options = {}) {
     if (original) Object.defineProperty(globalThis, "document", original);
     else delete globalThis.document;
   });
-  return { video, audio, controller, errors, drifts };
+  return { video, audio, controller, errors, drifts, doc };
 }
 
 test("starts both elements in the same task even while the first play promise is pending", async (t) => {
@@ -337,4 +339,28 @@ test("MP4 video ending does not truncate a still-playing song",async(t)=>{
   assert.equal(controller.wantsPlay,true);assert.equal(audio.paused,false);
   audio.ended=true;audio.dispatchEvent(new Event("ended"));
   assert.equal(controller.wantsPlay,false);
+});
+
+test("music backgrounding holds only the silent picture; foreground catches up without audio rewind",async(t)=>{
+  const {video,audio,controller,doc}=harness(t,{clockOwner:"mp4",musicEdition:true});
+  controller.play();await flush();video.time=audio.time=12;
+  doc.hidden=true;doc.dispatchEvent(new Event("visibilitychange"));await flush();
+  assert.equal(video.paused,true);assert.equal(audio.paused,false);assert.equal(controller.wantsPlay,true);
+  audio.time=42;t.mock.timers.tick(150);await flush();
+  assert.equal(audio.plays,1);assert.deepEqual(audio.seeks,[]);
+  doc.hidden=false;doc.dispatchEvent(new Event("visibilitychange"));await flush();
+  audio.time=42.15;t.mock.timers.tick(150);await flush();
+  assert.equal(video.paused,false);assert.equal(video.currentTime,42);assert.equal(audio.plays,1);assert.deepEqual(audio.seeks,[]);
+});
+test("music honors audible pause in background and never restarts on returning",async(t)=>{
+  const {video,audio,controller,doc}=harness(t,{clockOwner:"mp4",musicEdition:true});
+  controller.play();await flush();doc.hidden=true;doc.dispatchEvent(new Event("visibilitychange"));await flush();
+  audio.pause();await flush();doc.hidden=false;doc.dispatchEvent(new Event("visibilitychange"));
+  t.mock.timers.tick(500);await flush();
+  assert.equal(controller.wantsPlay,false);assert.equal(audio.paused,true);assert.equal(video.paused,true);assert.equal(audio.plays,1);
+});
+test("normal video edition preserves its existing pause behavior",async(t)=>{
+  const {video,audio,controller,doc}=harness(t,{clockOwner:"mp4"});
+  controller.play();await flush();doc.hidden=true;doc.dispatchEvent(new Event("visibilitychange"));await flush();
+  video.pause();await flush();assert.equal(audio.paused,true);assert.equal(controller.wantsPlay,false);
 });
