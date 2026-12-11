@@ -1,3 +1,111 @@
+import { normalizeKazuEmbeddedRaster } from "./thumbnailDisplay.js";
+import { kazuThumbnailWidth } from "./thumbnailQuality.js";
+
+// Work with provider-supplied image bytes; never resize or recompress.
+function musicImageSource(value){
+  if(typeof value!=="string")return "";
+  const src=value.trim(),embedded=normalizeKazuEmbeddedRaster(src);
+  if(embedded)return embedded;
+  if(/^\/\/[a-z0-9.-]+\//i.test(src))return "https:"+src;
+  return /^https:\/\/[^\s]+$/i.test(src)?src:"";
+}
+function collectMusicImages(value,entries=[],width=0,depth=0){
+  if(!value||depth>5||entries.length>=80)return entries;
+  if(typeof value==="string"){
+    const url=musicImageSource(value);if(url)entries.push({url,width});return entries;
+  }
+  if(Array.isArray(value)){for(const item of value)collectMusicImages(item,entries,width,depth+1);return entries}
+  if(typeof value!=="object")return entries;
+  const w=Number(value.width)||width;
+  for(const key of ["url","src","base64","data","base64imge"])collectMusicImages(value[key],entries,w,depth+1);
+  for(const [key,item] of Object.entries(value)){
+    if(["url","src","base64","data","base64imge","width","height"].includes(key))continue;
+    if(typeof item==="object"||/^(?:maxres|standard|medium|high|default|large|small|original|thumbnail|avatar|icon)$/i.test(key))
+      collectMusicImages(item,entries,w,depth+1);
+  }
+  return entries;
+}
+function musicImageWidth(entry){
+  const actual=kazuThumbnailWidth(entry);
+  if(/^data:image\//i.test(entry.url))return actual;
+  const name=entry.url.match(/\/(maxresdefault|sddefault|hq720|hqdefault|mqdefault|default)\.(?:webp|jpg|jpeg)(?:[?#]|$)/i)?.[1]?.toLowerCase();
+  return Math.max(actual,({maxresdefault:1280,sddefault:640,hq720:720,hqdefault:480,mqdefault:320,default:120})[name]||0);
+}
+function rankMusicImages(entries,preferWebp=false){
+  const best=new Map();
+  for(const entry of entries){
+    if(!entry?.url)continue;
+    const width=musicImageWidth(entry),previous=best.get(entry.url);
+    if(!previous||width>previous.width)best.set(entry.url,{url:entry.url,width});
+  }
+  const webp=url=>/^data:image\/webp;base64,|\.webp(?:[?#]|$)/i.test(url);
+  return [...best.values()].sort((a,b)=>b.width-a.width||(preferWebp?Number(webp(b.url))-Number(webp(a.url)):0)||Number(/^data:image\//i.test(b.url))-Number(/^data:image\//i.test(a.url))).map(item=>item.url);
+}
+export function musicThumbnailSources(row,id){
+  const entries=collectMusicImages([row.thumbnails,row.thumbnail,row.thumbnailUrl,row.base64imge,row.thumbnailBase64]);
+  // Request only ordinary, publicly available YouTube thumbnail files.
+  // If a resolution is not supplied, retain the provider's original image.
+  if(/^[A-Za-z0-9_-]{11}$/.test(id||"")){
+    for(const [name,width] of [["maxresdefault",1280],["sddefault",640],["hqdefault",480]])
+      entries.push({url:"https://i.ytimg.com/vi_webp/"+id+"/"+name+".webp",width});
+  }
+  return rankMusicImages(entries,true);
+}
+export function musicAvatarSources(row){
+  if(!row||typeof row!=="object")return [];
+  const author=row.author&&typeof row.author==="object"?row.author:{};
+  const channel=row.channel&&typeof row.channel==="object"?row.channel:{};
+  return rankMusicImages(collectMusicImages([
+    row.channelIcon,row.channelIcons,row.channelThumbnail,row.channelThumbnails,row.channelAvatar,row.channelAvatarUrl,
+    row.authorIcon,row.authorThumbnail,row.avatar,row.avatarUrl,row.icon,row.iconUrl,
+    author.avatar,author.avatars,author.thumbnail,author.thumbnails,author.icon,author.icons,
+    channel.avatar,channel.thumbnails,channel.icon,channel.icons
+  ]));
+}
+export function musicChannelIdentity(row){
+  const id=String(row.channelId||row.authorId||row.author?.channelId||row.author?.id||row.channel?.id||"");
+  return /^UC[A-Za-z0-9_-]{22}$/.test(id)||/^@[A-Za-z0-9_.-]{1,80}$/.test(id)?id:"";
+}
+export function advanceMusicImage(row,key,current){
+  if(!row||row[key]!==current)return false;
+  const sources=row[key+"Sources"]||[],next=sources[sources.indexOf(current)+1]||"";
+  row[key]=next===current?"":next;
+  return !!row[key];
+}
+const musicAvatarCache=new Map();
+export async function hydrateMusicAvatars(rows,fetchChannel,fetchVideo,signal){
+  const missing=rows.filter(row=>!row.avatar);
+  const groups=new Map();
+  for(const row of missing){
+    const key=row.channelId?"channel:"+row.channelId:"video:"+row.id;
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(row);
+  }
+  const work=[...groups.entries()];
+  let cursor=0,stopped=false;
+  const options={signal,retries:0,timeout:15000};
+  const apply=(group,sources)=>{if(!signal?.aborted&&sources.length)for(const row of group){row.avatarSources=sources;row.avatar=sources[0]}};
+  async function worker(){
+    while(!signal?.aborted&&!stopped&&cursor<work.length){
+      const [key,group]=work[cursor++];
+      if(musicAvatarCache.has(key)){apply(group,musicAvatarCache.get(key));continue}
+      try{
+        const row=group[0];
+        const data=row.channelId?await fetchChannel?.(row.channelId,options):await fetchVideo?.(row.id,options);
+        if(signal?.aborted)return;
+        const sources=musicAvatarSources(data);
+        if(sources.length){
+          if(musicAvatarCache.size>=300)musicAvatarCache.delete(musicAvatarCache.keys().next().value);
+          musicAvatarCache.set(key,sources);apply(group,sources);
+        }
+      }catch(error){
+        if([401,403,429].includes(Number(error?.status))||/RATE_LIMIT|CHALLENGE_REQUIRED/.test(String(error?.code||"")))stopped=true;
+      }
+    }
+  }
+  // Enrichment happens after the video list is displayed, with two workers.
+  await Promise.all([worker(),worker()]);
+}
 // Use explicit music-video metadata or a recognizable MV label.
 // Do not treat every music-category video, audio track or Shorts result as a music video.
 export function musicVideoRows(data){
@@ -21,12 +129,10 @@ export function musicVideoRows(data){
     const label=/(?:music\s*video|ミュージック[・\s]?ビデオ|ミュージックビデオ|(?:^|[^A-Za-z0-9])M\.?V\.?(?:$|[^A-Za-z0-9]))/i.test(title);
     if(!explicit&&!label)continue;
     seen.add(id);
-    const thumbnail=row.thumbnails?.standard?.url||row.thumbnails?.medium?.url||(Array.isArray(row.thumbnails)?row.thumbnails.find(item=>item?.url)?.url:"")||row.thumbnail||"";
-    const safeImage=value=>typeof value==="string"&&/^(https:\/\/|data:image\/(?:jpeg|webp|png);base64,)/i.test(value)?value:"";
+    const thumbnailSources=musicThumbnailSources(row,id),avatarSources=musicAvatarSources(row);
     const duration=typeof row.duration==="string"&&/^\d{1,3}(?::\d{2}){1,2}$/.test(row.duration)?row.duration:"";
-    const avatar=safeImage(row.channelIcon||row.channelIcons?.[0]?.url||row.author?.avatar||"");
     const stats=text(row.viewCounts?.short||row.viewCounts?.full||row.viewCountText||"");
-    result.push({id,title:title||"Music Video",channel:text(row.channelName||row.channel||row.author?.name||row.author),duration,avatar,stats,thumbnail:typeof thumbnail==="string"&&/^(https:\/\/|data:image\/(?:jpeg|webp|png);base64,)/i.test(thumbnail)?thumbnail:""});
+    result.push({id,title:title||"Music Video",channel:text(row.channelName||row.channel?.name||row.channel||row.author?.name||row.author),channelId:musicChannelIdentity(row),duration,stats,thumbnail:thumbnailSources[0]||"",thumbnailSources,avatar:avatarSources[0]||"",avatarSources});
   }
   return result;
 }
@@ -37,16 +143,19 @@ function musicHistoryRead(){
   try{const value=JSON.parse(localStorage.getItem("kazu-music-history-v1")||"[]");return Array.isArray(value)?value.filter(row=>row&&/^[A-Za-z0-9_-]{11}$/.test(row.id||"")).slice(0,150):[]}catch{return []}
 }
 function musicHistoryAdd(row){
-  const record={...row,thumbnail:/^https:\/\//i.test(row.thumbnail||"")?row.thumbnail:"",avatar:/^https:\/\//i.test(row.avatar||"")?row.avatar:""};
+  const {thumbnailSources,avatarSources,...record}=row;
+  // Persist only public image locations, never expiring authenticated image URLs.
+  const publicUrl=value=>/^https:\/\/(?:i[1-4]?\.ytimg\.com|img\.youtube\.com|yt3\.ggpht\.com|yt3\.googleusercontent\.com|lh3\.googleusercontent\.com)\//i.test(value||"")&&!/[?&](?:guard_sid|token|signature|sig)=/i.test(value)?value:"";
+  record.thumbnail=publicUrl(row.thumbnail);record.avatar=publicUrl(row.avatar);
   try{localStorage.setItem("kazu-music-history-v1",JSON.stringify([record,...musicHistoryRead().filter(item=>item.id!==row.id)].slice(0,150)))}catch{}
 }
 function musicNavIcon(h,name){
   const paths={search:"M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14m5-2 5 5",home:"M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z",popular:"M12 22c4.5 0 7-3 7-7 0-3-2-6-4-8 0 3-2 4-3 5 0-5-3-8-5-10 1 5-2 8-2 13 0 4 3 7 7 7z",music:"M9 18V5l11-2v13 M9 18a3 3 0 1 1-3-3c1 0 2 .4 3 1 M20 16a3 3 0 1 1-3-3c1 0 2 .4 3 1",history:"M3 11a9 9 0 1 1 2.2 6.4 M3 5v6h6 M12 7v5l4 2"};
   return h("svg",{viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":1.8,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"},[h("path",{d:paths[name]||paths.music})]);
 }
-export function createKazuMusicView(h,search,loadTrends,StreamPlayer){
+export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChannel,fetchVideo){
   return {name:"KazuTubeMusic",props:{query:{type:String,default:""},videoId:{type:String,default:""},section:{type:String,default:""}},
-    data(){return {rows:[],loading:false,error:"",controller:null,sequence:0}},
+    data(){return {rows:[],loading:false,error:"",controller:null,avatarController:null,sequence:0}},
     computed:{
       feedKey(){return JSON.stringify([this.query,this.section])},
       selected(){return this.rows.find(row=>row.id===this.videoId)||null},
@@ -56,16 +165,16 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer){
       feedKey:{immediate:true,handler(){void this.loadMusic(this.query)}},
       selected(row){if(!row)return;musicHistoryAdd(row);document.title=row.title+" - KazuTubeMusic";this.$nextTick(()=>window.scrollTo({top:0,behavior:"instant"}))}
     },
-    beforeUnmount(){this.sequence++;this.controller?.abort()},
+    beforeUnmount(){this.sequence++;this.controller?.abort();this.avatarController?.abort()},
     methods:{
       async loadMusic(value){
         const query=String(value||"").trim(),seq=++this.sequence;
-        this.controller?.abort();const controller=new AbortController();this.controller=controller;
+        this.controller?.abort();this.avatarController?.abort();const controller=new AbortController();this.controller=controller;
         this.rows=[];this.loading=true;this.error="";
         document.title=(query?query+" - ":"")+"KazuTubeMusic";
         const current=()=>seq===this.sequence&&!controller.signal.aborted;
         try{
-          if(this.section==="history"){this.rows=musicHistoryRead();return}
+          if(this.section==="history"){this.rows=musicHistoryRead().map(row=>{const thumbnailSources=musicThumbnailSources(row,row.id),avatarSources=musicAvatarSources(row);return {...row,thumbnailSources,avatarSources,thumbnail:thumbnailSources[0]||"",avatar:avatarSources[0]||""}});return}
           if(!query){
             try{const trend=await loadTrends();if(!current())return;this.rows=musicVideoRows(trend?.music)}catch(error){if(!current())return}
             if(this.rows.length)return;
@@ -83,7 +192,7 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer){
             seenTokens.add(next);token=next;
           }
         }catch(error){if(current())this.error=error?.message||"ミュージックビデオを取得できませんでした。"}
-        finally{if(seq===this.sequence){this.loading=false;this.controller=null}}
+        finally{if(seq===this.sequence){this.loading=false;this.controller=null;const avatars=new AbortController();this.avatarController=avatars;void hydrateMusicAvatars(this.rows,fetchChannel,fetchVideo,avatars.signal)}}
       },
       closeMobileMenu(){try{if(window.innerWidth<=789)window.dispatchEvent(new Event("kazu-music-close-menu"))}catch{}},
       focusSearch(){this.closeMobileMenu();this.$nextTick(()=>{document.querySelector(".kazu-music-header .search-input")?.focus()})},
@@ -101,9 +210,9 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer){
       closePlayer(){const next={...this.$route.query};delete next.v;this.$router.push({name:"Music",query:next})}
     },
     render(){
-      const avatar=row=>h("span",{class:"kazu-music-avatar","aria-hidden":"true"},row.avatar?h("img",{src:row.avatar,alt:"",loading:"lazy"}):String(row.channel||"♫").slice(0,1));
+      const avatar=row=>h("span",{class:"kazu-music-avatar","aria-hidden":"true"},row.avatar?h("img",{key:row.avatar,src:row.avatar,alt:"",loading:"lazy",decoding:"async",referrerpolicy:"no-referrer",onError:event=>advanceMusicImage(row,"avatar",event.target.getAttribute("src"))}):String(row.channel||"♫").slice(0,1));
       const thumbnail=row=>h("div",{class:"kazu-music-thumb"},[
-        row.thumbnail?h("img",{src:row.thumbnail,alt:"",loading:"lazy",decoding:"async"}):h("span",{class:"kazu-music-placeholder"},"♫"),
+        row.thumbnail?h("img",{key:row.thumbnail,src:row.thumbnail,alt:"",loading:"lazy",decoding:"async",referrerpolicy:"no-referrer",onError:event=>advanceMusicImage(row,"thumbnail",event.target.getAttribute("src")),onLoad:event=>{const image=event.target,src=image.getAttribute("src");if(/^https:\/\/i\.ytimg\.com\/vi_webp\//i.test(src||"")&&image.naturalWidth>0&&image.naturalWidth<320)advanceMusicImage(row,"thumbnail",src)}}):h("span",{class:"kazu-music-placeholder"},"♫"),
         row.duration?h("span",{class:"kazu-music-duration"},row.duration):null]);
       const card=row=>h("button",{type:"button",key:row.id,class:"kazu-music-card",onClick:()=>this.select(row),"aria-label":row.title},[
         thumbnail(row),h("div",{class:"kazu-music-detail"},[avatar(row),h("div",{class:"kazu-music-meta"},[
