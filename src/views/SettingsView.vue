@@ -32,6 +32,7 @@
               type="url"
               class="proxy-url-input"
               :value="requestProxyUrl"
+              :disabled="defaultPlaybackMode === 'mp4'"
               placeholder="空欄の場合はプロキシ無効"
               autocomplete="off"
               spellcheck="false"
@@ -66,6 +67,7 @@
           <button
             type="button"
             class="proxy-jsonp-toggle"
+            :disabled="defaultPlaybackMode === 'mp4'"
             :class="{ 'is-active': requestProxyJsonpEnabled }"
             :aria-pressed="requestProxyJsonpEnabled ? 'true' : 'false'"
             aria-label="JSONPを有効にする"
@@ -74,10 +76,10 @@
             <span class="proxy-jsonp-indicator" aria-hidden="true">
               {{ requestProxyJsonpEnabled ? "✓" : "" }}
             </span>
-            <span>JSONPを有効にする</span>
+            <span>{{ defaultPlaybackMode === "mp4" ? "JSONP（MP4で自動選択）" : "JSONPを有効にする" }}</span>
           </button>
           <small v-if="requestProxyJsonpEnabled" class="proxy-jsonp-help">
-            JSONPが必要な場合に使用します。信頼できるプロキシのみ設定してください。
+            {{ defaultPlaybackMode === "mp4" ? "MP4再生中はJSONP固定です。通常プロキシは使用できません。" : "JSONPが必要な場合に使用します。信頼できるプロキシのみ設定してください。" }}
           </small>
           <div
             v-if="requestProxyCheckStatus === 'checking'"
@@ -340,6 +342,7 @@ import { loadMp4Quality, saveMp4Quality } from "@/services/storage/mp4Quality.js
 import { loadShortsMinimumViews, saveShortsMinimumViews } from "@/services/storage/shortsMinimumViews.js";
 import {
   KAZU_DEFAULT_PROXY_URL,
+  KAZU_JSONP_PROXY_URL,
   ensureRequestProxyHealth,
   loadRequestProxy,
   loadRequestProxyHealth,
@@ -583,10 +586,14 @@ const closeSettings = () => {
 function syncPlaybackSetting(event){
   const mode=event?.detail?.mode;
   defaultPlaybackMode.value=['1','2','3','mp4'].includes(mode)?mode:loadDefaultPlayback();
+  requestProxyUrl.value = loadRequestProxy().url;
+  requestProxyJsonpEnabled.value = loadRequestProxyJsonp();
+  restoreRequestProxyCheck();
 }
 const handlePlaybackModeChange = (newMode) => {
   defaultPlaybackMode.value = newMode;
   saveDefaultPlayback(newMode);
+  if (requestProxyUrl.value !== loadRequestProxy().url || requestProxyJsonpEnabled.value !== loadRequestProxyJsonp()) syncPlaybackSetting();
 };
 
 const handleAutoplayChange = (enabled) => {
@@ -647,6 +654,7 @@ const handleDisableTimeoutsChange = (enabled) => {
 };
 
 const handleRequestProxyUrlChange = (url) => {
+  if (loadDefaultPlayback() === "mp4") return;
   requestProxyUrl.value = url;
   try {
     const normalizedProxyUrl = saveRequestProxy(url);
@@ -748,10 +756,11 @@ const restoreRequestProxyCheck = (proxyUrl = loadRequestProxy().url) => {
 };
 
 const handleRequestProxyJsonpToggle = () => {
+  if (loadDefaultPlayback() === "mp4") return;
   requestProxyJsonpEnabled.value = !requestProxyJsonpEnabled.value;
   requestProxyUrl.value = saveRequestProxy(
     requestProxyJsonpEnabled.value
-      ? "https://script.google.com/macros/s/AKfycbw1jOd5EoWpPbhjCwaRgQr_LKZeOk9cN_O8wEsugF44dleFVVtz-iKzLaxar8WLkgbDFQ/exec"
+      ? KAZU_JSONP_PROXY_URL
       : KAZU_DEFAULT_PROXY_URL,
   );
   saveRequestProxyJsonp(requestProxyJsonpEnabled.value);
@@ -768,6 +777,7 @@ const handleRequestProxyRetry = () => {
 };
 
 const handleRequestProxyUrlCommit = (url) => {
+  if (loadDefaultPlayback() === "mp4") return;
   requestProxyUrl.value = url;
   let normalizedProxyUrl;
   try {

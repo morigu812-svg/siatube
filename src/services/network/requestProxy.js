@@ -1,3 +1,6 @@
+import { loadDefaultPlayback } from "../storage/settingsManager.js";
+
+export const KAZU_JSONP_PROXY_URL = "https://script.google.com/macros/s/AKfycbw1jOd5EoWpPbhjCwaRgQr_LKZeOk9cN_O8wEsugF44dleFVVtz-iKzLaxar8WLkgbDFQ/exec";
 export const KAZU_DEFAULT_PROXY_URL = "https://script.google.com/macros/s/AKfycbwGwtBr4xx4pCODEB7E3vrKKErB5hc6enRo0duliif-kiaGTnymEV5wfJWN3cj1e0g82w/exec";
 let defaultRequestProxyUrl = "";
 
@@ -73,23 +76,30 @@ function resolveNow(now) {
   return Number.isFinite(value) ? value : Date.now();
 }
 
+export function isMp4ProxyLocked() {
+  return loadDefaultPlayback() === "mp4";
+}
+
 export function loadRequestProxy() {
+  if (isMp4ProxyLocked()) return { url: KAZU_JSONP_PROXY_URL };
   return {
     url: String(read(URL_KEY, defaultRequestProxyUrl) || "").trim(),
   };
 }
 
 export function saveRequestProxy(url) {
+  if (isMp4ProxyLocked()) return KAZU_JSONP_PROXY_URL;
   const normalized = normalizeRequestProxyUrl(url);
   write(URL_KEY, normalized);
   return normalized;
 }
 
 export function loadRequestProxyJsonp() {
-  return read(JSONP_KEY, false) === true;
+  return isMp4ProxyLocked() || read(JSONP_KEY, false) === true;
 }
 
 export function saveRequestProxyJsonp(enabled) {
+  if (isMp4ProxyLocked()) return true;
   const value = enabled === true;
   write(JSONP_KEY, value);
   emitConfigState({ jsonpEnabled: value });
@@ -97,7 +107,7 @@ export function saveRequestProxyJsonp(enabled) {
 }
 
 export function requestProxyTransport(jsonpEnabled = loadRequestProxyJsonp()) {
-  return jsonpEnabled === true ? "jsonp" : "fetch";
+  return isMp4ProxyLocked() || jsonpEnabled === true ? "jsonp" : "fetch";
 }
 
 function normalizeTransport(transport) {
