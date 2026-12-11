@@ -46,6 +46,7 @@ export function createSyncPlayback({
   let audioSeekTarget = null;
   let lastHardSync = -Infinity;
   let largeDriftSince = null;
+  let mp4WaitSince = null, mp4ReadySince = null, mp4Holding = false;
   const listeners = [];
   const internalPauses = new Map();
   const heldMedia = new Set();
@@ -58,9 +59,13 @@ export function createSyncPlayback({
     listeners.push(() => media.removeEventListener(event, handler));
   }
 
+  function setRate(media, rate) {
+    // Avoid repeatedly touching native playbackRate on Safari.
+    if (!videoOwnsClock || Math.abs(media.playbackRate - rate) > 0.004) media.playbackRate = rate;
+  }
   function resetRates() {
-    video.playbackRate = baseRate;
-    audio.playbackRate = baseRate;
+    setRate(video, baseRate);
+    setRate(audio, baseRate);
     largeDriftSince = null;
   }
 
@@ -76,6 +81,8 @@ export function createSyncPlayback({
   function pause() {
     if (wantsPlay) onPlaybackIntent(false);
     wantsPlay = false;
+    mp4WaitSince = mp4ReadySince = null;
+    mp4Holding = false;
     generation++;
     clearTimeout(timer);
     timer = null;
@@ -136,6 +143,47 @@ export function createSyncPlayback({
     return media.readyState >= 3 && !media.seeking && !media.error;
   }
 
+  function mp4BufferedEnough(media) {
+    if (media.ended || media.readyState >= 4) return true;
+    try {
+      const position = media.currentTime;
+      const target = Number.isFinite(media.duration)
+        ? Math.min(1.5, Math.max(0, media.duration - position)) : 1.5;
+      for (let i = 0; i < media.buffered.length; i++) {
+        if (media.buffered.start(i) <= position + 0.05 &&
+            media.buffered.end(i) >= position + target - 0.05) return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  // Paired MP4: debounce brief readiness changes, then wait for a useful
+  // contiguous buffer before resuming. Do not turn each canplay into play().
+  function mp4CanContinue() {
+    const now = performance.now();
+    if (userSeeking || initialPositions.size || audioSeekTarget !== null || !mediaElements.every(ready)) {
+      mp4ReadySince = null;
+      mp4WaitSince ??= now;
+      if (!mp4Holding && now - mp4WaitSince < 250) return false;
+      if (!mp4Holding) {
+        mp4Holding = true;
+        resetRates();
+      }
+      for (const media of mediaElements) if (!media.ended) hold(media);
+      return false;
+    }
+    mp4WaitSince = null;
+    if (!mp4Holding) return true;
+    mp4ReadySince ??= now;
+    const stable = now - mp4ReadySince;
+    // Some Safari media sources expose incomplete TimeRanges; allow recovery
+    // after sustained readiness instead of blocking those sources indefinitely.
+    if (stable < 500 || (stable < 2000 && !mediaElements.every(mp4BufferedEnough))) return false;
+    mp4Holding = false;
+    mp4ReadySince = null;
+    return true;
+  }
+
   function observeUserPause() {
     // pause() changes .paused immediately; its event can arrive after a timeupdate/timer.
     if (wantsPlay && mediaElements.some((media) => media.paused && !media.ended &&
@@ -149,8 +197,8 @@ export function createSyncPlayback({
   function resume() {
     if (disposed || !wantsPlay || observeUserPause()) return;
     restorePositions();
-    if (userSeeking || initialPositions.size || audioSeekTarget !== null) return;
-    if (!mediaElements.every(ready)) return;
+    if (videoOwnsClock ? !mp4CanContinue() :
+        (userSeeking || initialPositions.size || audioSeekTarget !== null || !mediaElements.every(ready))) return;
     // Invoke both play methods in the same task, without awaiting the first promise.
     start(video);
     start(audio);
@@ -176,6 +224,11 @@ export function createSyncPlayback({
       if (!initialPositions.size) audioSeekTarget = video.currentTime;
     }
     restorePositions();
+    if (videoOwnsClock && mp4Holding && !mp4CanContinue()) {
+      hold(video);
+      schedule();
+      return;
+    }
     // Keep user activation for both media, even if metadata has not arrived yet.
     start(video);
     start(audio);
@@ -185,7 +238,9 @@ export function createSyncPlayback({
   function sample() {
     if (disposed || !wantsPlay || observeUserPause()) return;
     restorePositions();
-    if (userSeeking || initialPositions.size || audioSeekTarget !== null || !mediaElements.every(ready)) {
+    if (videoOwnsClock) {
+      if (!mp4CanContinue()) return;
+    } else if (userSeeking || initialPositions.size || audioSeekTarget !== null || !mediaElements.every(ready)) {
       resetRates();
       // Leave the starved element waiting; hold its peer so neither clock runs ahead.
       if (!ready(video) || userSeeking) hold(audio);
@@ -198,9 +253,10 @@ export function createSyncPlayback({
     if (!Number.isFinite(diff)) return;
     onDrift(diff);
     const now = performance.now();
-    if (Math.abs(diff) >= HARD_SYNC_SECONDS) {
+    if (Math.abs(diff) >= (videoOwnsClock ? 0.75 : HARD_SYNC_SECONDS)) {
       largeDriftSince ??= now;
-      if (now - largeDriftSince >= 300 && now - lastHardSync >= HARD_SYNC_COOLDOWN_MS) {
+      if (now - largeDriftSince >= (videoOwnsClock ? 700 : 300) &&
+          now - lastHardSync >= (videoOwnsClock ? 5000 : HARD_SYNC_COOLDOWN_MS)) {
         // In MP4 the native video controls own the visible playback position.
         // Never jump that position back to a stale auxiliary audio clock.
         if (videoOwnsClock) seek(audio, video.currentTime);
@@ -212,11 +268,11 @@ export function createSyncPlayback({
     } else {
       largeDriftSince = null;
     }
-    const adjustment = Math.abs(diff) <= DRIFT_TOLERANCE_SECONDS ? 0
+    const adjustment = Math.abs(diff) <= (videoOwnsClock ? 0.12 : DRIFT_TOLERANCE_SECONDS) ? 0
       : Math.max(-MAX_VIDEO_RATE_ADJUSTMENT, Math.min(MAX_VIDEO_RATE_ADJUSTMENT, diff * 0.25));
     if (videoOwnsClock) {
-      video.playbackRate = baseRate;
-      audio.playbackRate = baseRate * (1 + adjustment);
+      setRate(video, baseRate);
+      setRate(audio, baseRate * (1 + adjustment));
     } else {
       video.playbackRate = baseRate * (1 - adjustment);
       audio.playbackRate = baseRate;
@@ -241,6 +297,10 @@ export function createSyncPlayback({
     });
     listen(media, "waiting", () => {
       if (!wantsPlay || ready(media)) return;
+      if (videoOwnsClock) {
+        if (!observeUserPause()) mp4CanContinue();
+        return;
+      }
       resetRates();
       hold(media === video ? audio : video);
     });
