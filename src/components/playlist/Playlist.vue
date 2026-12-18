@@ -41,7 +41,7 @@
           <div v-if="displayType === 'watch'" class="watch-layout">
             <div class="thumbnail-wrapper small-thumb">
               <img
-                :src="kazuVideoWebpSource(item)"
+                :src="kazuRelatedWebpSource(item)"
                 @load="kazuRelatedWebpLoad($event, item)"
                 loading="lazy"
                 decoding="async"
@@ -119,7 +119,7 @@
 </template>
 
 <script setup>
-import { kazuVideoWebpSource, kazuRelatedWebpLoad, kazuRelatedWebpError, kazuNativeWebpUrl } from "@/services/media/thumbnailQuality.js";
+import { kazuRelatedWebpSource, kazuVideoWebpSource, kazuRelatedWebpLoad, kazuRelatedWebpError, kazuNativeWebpUrl } from "@/services/media/thumbnailQuality.js";
 import { normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbnail } from "@/services/media/thumbnailDisplay.js";
 import { ref, nextTick, computed, watch } from "vue";
 import { useRoute } from "vue-router";

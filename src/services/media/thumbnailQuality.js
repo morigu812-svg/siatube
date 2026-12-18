@@ -118,12 +118,20 @@ export function kazuPreferWebp(items) {
       default:candidates.at(-1),candidates}};
   });
 }
+// Watch sidebar thumbnails prefer the original 1280×720 image.
+export function kazuRelatedWebpSources(item) {
+  const sources = kazuVideoWebpSources(item);
+  const native = [item?.videoId, item?.id].map(kazuNativeWebpUrl).find(Boolean) ||
+    sources.find(url => /^https:\/\/i\.ytimg\.com\/vi_webp\//.test(url));
+  const hd = native?.replace(/\/[^/]+\.webp$/, "/maxresdefault.webp");
+  return [...new Set([hd, ...sources].filter(Boolean))];
+}
 export function kazuRelatedWebpSource(item) {
-  return kazuVideoWebpSource(item);
+  return kazuRelatedWebpSources(item)[0] || "";
 }
 export function kazuWebpPlaceholder(image, id) {
   const url = image?.getAttribute?.("src") || "";
-  return /^https:\/\/i\.ytimg\.com\/vi_webp\/[A-Za-z0-9_-]{11}\/hqdefault\.webp$/.test(url) &&
+  return /^https:\/\/i\.ytimg\.com\/vi_webp\/[A-Za-z0-9_-]{11}\/(?:hqdefault|maxresdefault)\.webp$/.test(url) &&
     Number(image.naturalWidth) > 0 && Number(image.naturalWidth) < 320;
 }
 export function kazuAdvanceWebp(image,sources) {
@@ -141,7 +149,7 @@ export function kazuAdvanceWebp(image,sources) {
   return false;
 }
 export function kazuRelatedWebpError(event,item) {
-  return kazuAdvanceWebp(event?.target,kazuVideoWebpSources(item));
+  return kazuAdvanceWebp(event?.target,kazuRelatedWebpSources(item));
 }
 export function kazuRelatedWebpLoad(event,item) {
   if (kazuWebpPlaceholder(event?.target,item?.videoId || item?.id)) kazuRelatedWebpError(event,item);
