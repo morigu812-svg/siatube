@@ -76,27 +76,15 @@ RESULTING FROM THE USE OF THIS SOFTWARE.
       }
     </script>
 
-    <style id="kazu-startup-style">#kazu-startup{opacity:1;transition:opacity .18s ease-out}#kazu-startup.kazu-startup-exit{opacity:0;pointer-events:none}@media (prefers-reduced-motion:reduce){#kazu-startup{transition:none}}#kazu-startup{z-index:2147483646;color:#f5f9ff;background:#071426;place-items:center;font-family:Arial,Hiragino Kaku Gothic ProN,sans-serif;line-height:1.2;display:grid;position:fixed;inset:0}#kazu-startup .kazu-startup-inner{flex-direction:column;align-items:center;gap:clamp(24px,4vh,42px);width:min(86vw,440px);display:flex;position:relative}#kazu-startup .kazu-startup-brand{letter-spacing:-.065em;white-space:nowrap;justify-content:center;align-items:center;gap:clamp(9px,2vw,17px);font-size:clamp(34px,6.5vw,72px);font-weight:750;display:flex}#kazu-startup .kazu-startup-play{background:#d9efff;border-radius:.21em;flex:none;width:1.17em;height:.79em;display:block;position:relative}#kazu-startup .kazu-startup-play:after{content:"";border-top:.21em solid #0000;border-bottom:.21em solid #0000;border-left:.35em solid #153768;position:absolute;top:50%;left:53%;transform:translate(-40%,-50%)}#kazu-startup .kazu-startup-track{background:#0097d329;border-radius:999px;width:clamp(125px,37vw,256px);height:4px;position:relative;overflow:hidden}#kazu-startup .kazu-startup-bar{transform-origin:0;will-change:transform;background:#0094d4;border-radius:999px;animation:1.35s cubic-bezier(.45,0,.55,1) infinite alternate kazu-tv-progress;position:absolute;inset:0}@keyframes kazu-tv-progress{0%{transform:translate(0%)scaleX(.17)}45%{transform:translate(18%)scaleX(.64)}to{transform:translate(83%)scaleX(.17)}}#kazu-startup .kazu-startup-help{opacity:0;visibility:hidden;text-align:center;color:#bed2e9;margin:22px 0 0;font-size:12px;line-height:1.6;animation:0s 12s forwards kazu-startup-notice;position:absolute;top:100%}@keyframes kazu-startup-notice{to{opacity:1;visibility:visible}}@media (prefers-reduced-motion:reduce){#kazu-startup .kazu-startup-bar{will-change:auto;animation:none;transform:translate(34%)scaleX(.32)}}#kazu-startup .kazu-startup-wordmark{white-space:nowrap;flex-direction:column;align-items:flex-start;gap:.14em;line-height:1.05;display:flex}#kazu-startup .kazu-startup-wordmark small{letter-spacing:.035em;color:#bed2e9;font-size:.33em;font-weight:650}#kazu-startup .kazu-startup-brand{font-size:clamp(28px,6.5vw,64px)}#kazu-startup .kazu-startup-skeleton{justify-items:center;gap:9px;width:min(74vw,320px);display:grid}#kazu-startup .kazu-startup-skeleton span{background:#29435e;border-radius:8px;width:100%;height:13px;animation:1.4s ease-in-out infinite alternate kazu-startup-pulse}#kazu-startup .kazu-startup-skeleton span:nth-child(2){width:78%;animation-delay:.12s}#kazu-startup .kazu-startup-skeleton span:nth-child(3){width:55%;animation-delay:.24s}@keyframes kazu-startup-pulse{0%{opacity:.48}to{opacity:1}}@media (prefers-reduced-motion:reduce){#kazu-startup .kazu-startup-skeleton span{animation:none}}</style>
     <script type="module" crossorigin src="./assets/index-D5iX-q2i.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-C_1ca3Oo.css">
   </head>
 
   <body>
 
-    <div id="kazu-startup" role="status" aria-label="Kazu Tube for LINK BASEを起動しています">
-        <div class="kazu-startup-inner">
-          <div class="kazu-startup-brand" aria-hidden="true"><span class="kazu-startup-play"></span><span class="kazu-startup-wordmark">Kazu Tube <small>for LINK BASE</small></span></div>
-          <div class="kazu-startup-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
-          <p class="kazu-startup-help">起動に時間がかかっています。改善しない場合はページを再読み込みしてください。</p>
-        </div>
-    </div>
-    <script>
-      (function(){var splash=document.getElementById("kazu-startup");if(splash&&window.requestAnimationFrame){window.requestAnimationFrame(function(){splash.dataset.paintedAt=String(performance.now());});}})();
-    </script>
     <div id="app"></div>
 
     <noscript>
-      <style>#kazu-startup{display:none!important}</style>
       <h2>JavaScriptが無効です</h2>
       <p>Kazu Tube for LINK BASEを利用するにはJavaScriptを有効にしてください。</p>
     </noscript>
