@@ -486,11 +486,11 @@ function musicNavIcon(h,name){
 async function searchMusicWithFallback(run,trends,history,rows,input,options,query){
   if(!query||input.token)return run(input,options);
   const stopped=()=>options.signal.aborted;
-  try{return await run(input,{...options,retries:0})}
+  try{return await run({query,token:null},{...options,retries:1})}
   catch(error){
     if(stopped())throw error;
-    if(![401,403,429].includes(Number(error.status))){
-      try{return await run({query,token:null},{...options,retries:0})}catch(second){if(stopped())throw second}
+    if(![401,403,429].includes(Number(error.status))&&!error.retryable&&error.code!=="RATE_LIMITED"&&error.code!=="CHALLENGE_REQUIRED"){
+      try{return await run(input,{...options,retries:0})}catch(second){if(stopped())throw second;error=second}
     }
     const norm=v=>String(v||"").normalize("NFKC").toLowerCase().replace(/\s+/g,"");
     const terms=query.split(/\s+/).map(norm);
