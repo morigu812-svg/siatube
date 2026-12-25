@@ -485,21 +485,37 @@ function musicNavIcon(h,name){
 }
 async function searchMusicWithFallback(run,trends,history,rows,input,options,query){
   if(!query||input.token)return run(input,options);
-  const stopped=()=>options.signal.aborted;
-  try{return await run({query,token:null},{...options,retries:1})}
-  catch(error){
-    if(stopped())throw error;
-    if(![401,403,429].includes(Number(error.status))&&!error.retryable&&error.code!=="RATE_LIMITED"&&error.code!=="CHALLENGE_REQUIRED"){
-      try{return await run(input,{...options,retries:0})}catch(second){if(stopped())throw second;error=second}
+  const norm=v=>String(v||"").normalize("NFKC").toLowerCase().replace(/\s+/g,"");
+  const terms=query.trim().split(/\s+/).map(norm).filter(t=>!["mv","official","music","video"].includes(t));
+  const score=item=>terms.reduce((n,t)=>n+Number(norm(item.title+" "+item.channel).includes(t)),0);
+  const mv=new Map(),other=new Map();
+  let error,last;
+  const queries=/(?:\bmv\b|music\s*video|ミュージックビデオ)/i.test(query)?[query]:[input.query,query];
+  for(const keyword of queries){
+    if(options.signal.aborted)throw options.signal.reason;
+    try{
+      last=await run({query:keyword,token:null},{...options,retries:1});
+      if(options.signal.aborted)throw options.signal.reason;
+      for(const item of rows(last))if(!mv.has(item.id))mv.set(item.id,item);
+      for(const item of rows(last,true))if(!other.has(item.id))other.set(item.id,item);
+      if([...mv.values()].filter(x=>score(x)===terms.length).length>=3)break;
+    }catch(e){
+      if(options.signal.aborted)throw e;
+      error=e;
+      if([401,403,429].includes(Number(e.status))||e.retryable||["RATE_LIMITED","CHALLENGE_REQUIRED"].includes(e.code))break;
     }
-    const norm=v=>String(v||"").normalize("NFKC").toLowerCase().replace(/\s+/g,"");
-    const terms=query.split(/\s+/).map(norm);
-    let list=history();
-    try{list=list.concat(rows((await trends())?.music,true))}catch{}
-    const matches=list.filter(item=>terms.every(term=>norm(item.title+" "+item.channel).includes(term)));
-    if(!matches.length||stopped())throw error;
-    return {items:matches,localFallback:true};
   }
+  const rankedRows=[...mv.values(),...[...other.values()].filter(x=>!mv.has(x.id))];
+  rankedRows.sort((a,b)=>score(b)-score(a)||Number(mv.has(b.id))-Number(mv.has(a.id)));
+  if(rankedRows.length)return {rankedRows};
+  if(last&&!error)return last;
+  let list=history();
+  if(![401,403,429].includes(Number(error?.status))&&!options.signal.aborted){
+    try{list=list.concat(rows((await trends())?.music,true))}catch{}
+  }
+  const matches=list.filter(item=>terms.length&&score(item)===terms.length);
+  if(!matches.length||options.signal.aborted)throw error||new Error("Search unavailable");
+  return {items:matches,localFallback:true};
 }
 export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChannel,fetchVideo){
   const BgmView=createLinkBaseBgmView(h);
@@ -543,7 +559,7 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
             const data=await searchMusicWithFallback(search,loadTrends,musicHistoryRead,musicVideoRows,{query:token?"":requestQuery,token:token||null},{signal:controller.signal,onRequestState:phase=>{if(current())this.requestWaiting=phase==="cooldown"||phase==="retrying";}},query);
             if(!current())return;this.localFallback=!!data.localFallback;
             const byId=new Map(this.rows.map(row=>[row.id,row]));
-            for(const row of musicVideoRows(data,!!query))if(!byId.has(row.id))byId.set(row.id,row);
+            for(const row of (data.rankedRows??musicVideoRows(data,!!query)))if(!byId.has(row.id))byId.set(row.id,row);
             this.rows=[...byId.values()];
             const next=String(data?.continuationToken||data?.nextToken||"");
             if(this.rows.length||!next||seenTokens.has(next))break;
