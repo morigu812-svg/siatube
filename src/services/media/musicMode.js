@@ -483,34 +483,50 @@ function musicNavIcon(h,name){
   const paths={sparkles:"M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z",search:"M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14m5-2 5 5",home:"M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z",popular:"M12 22c4.5 0 7-3 7-7 0-3-2-6-4-8 0 3-2 4-3 5 0-5-3-8-5-10 1 5-2 8-2 13 0 4 3 7 7 7z",music:"M9 18V5l11-2v13 M9 18a3 3 0 1 1-3-3c1 0 2 .4 3 1 M20 16a3 3 0 1 1-3-3c1 0 2 .4 3 1",history:"M3 11a9 9 0 1 1 2.2 6.4 M3 5v6h6 M12 7v5l4 2"};
   return h("svg",{viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":1.8,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"},[h("path",{d:paths[name]||paths.music})]);
 }
-async function searchMusicWithFallback(run,trends,history,rows,input,options,query){
+async function searchMusicWithFallback(run,trends,history,rows,input,options,query,channel){
   if(!query||input.token)return run(input,options);
   const norm=v=>String(v||"").normalize("NFKC").toLowerCase().replace(/\s+/g,"");
   const terms=query.trim().split(/\s+/).map(norm).filter(t=>!["mv","official","music","video"].includes(t));
   const score=item=>terms.reduce((n,t)=>n+Number(norm(item.title+" "+item.channel).includes(t)),0);
   const mv=new Map(),other=new Map();
-  let error,last;
+  let error,last,artist,blocked=false;
   const queries=/(?:\bmv\b|music\s*video|ミュージックビデオ)/i.test(query)?[query]:[input.query,query];
   for(const keyword of queries){
     if(options.signal.aborted)throw options.signal.reason;
     try{
       last=await run({query:keyword,token:null},{...options,retries:1});
       if(options.signal.aborted)throw options.signal.reason;
+      const raw=Array.isArray(last)?last:last?.items||[];
+      for(const x of raw){
+        const name=x?.channelName||x?.channel?.name||x?.author?.name||(x?.type==="channel"?x.title:x?.channel);
+        const id=x?.channelId||x?.channel?.id||x?.authorId||(x?.type==="channel"?x.id:"");
+        if(typeof name==="string"&&terms.includes(norm(name))&&/^UC[\w-]{22}$/.test(id))artist={id,name};
+      }
       for(const item of rows(last))if(!mv.has(item.id))mv.set(item.id,item);
       for(const item of rows(last,true))if(!other.has(item.id))other.set(item.id,item);
       if([...mv.values()].filter(x=>score(x)===terms.length).length>=3)break;
     }catch(e){
       if(options.signal.aborted)throw e;
       error=e;
-      if([401,403,429].includes(Number(e.status))||e.retryable||["RATE_LIMITED","CHALLENGE_REQUIRED"].includes(e.code))break;
+      if([401,403,429].includes(Number(e.status))||e.retryable||["RATE_LIMITED","CHALLENGE_REQUIRED"].includes(e.code)){blocked=true;break;}
     }
   }
+  const secondary=x=>/メドレー|作業用|歌ってみた|cover\b|playlist|ランキング|THE FIRST TAKE|ライブ映像|DOME TOUR|広告なし|切り抜き/i.test(x.title)||x.duration?.split(":").length===3;
+  if(artist&&channel&&!blocked&&!options.signal.aborted&&mv.size<3){
+    try{
+      const data=await channel(artist.id,{signal:options.signal,retries:0,timeout:8000});
+      const clips=(data?.sections||[]).flatMap(s=>s.items||[]).concat(data?.videos||[]).filter(x=>x&&typeof x==="object").map(x=>({...x,channelName:artist.name,channelId:artist.id}));
+      for(const x of rows(clips))if(!mv.has(x.id))mv.set(x.id,x);
+      for(const x of rows(clips,true))if(!other.has(x.id))other.set(x.id,x);
+    }catch{}
+  }
   const rankedRows=[...mv.values(),...[...other.values()].filter(x=>!mv.has(x.id))];
-  rankedRows.sort((a,b)=>score(b)-score(a)||Number(mv.has(b.id))-Number(mv.has(a.id)));
+  const rank=x=>score(x)*10+(mv.has(x.id)?6:0)+(terms.includes(norm(x.channel))?3:0)-(secondary(x)?9:0);
+  rankedRows.sort((a,b)=>rank(b)-rank(a));
   if(rankedRows.length)return {rankedRows};
   if(last&&!error)return last;
   let list=history();
-  if(![401,403,429].includes(Number(error?.status))&&!options.signal.aborted){
+  if(!blocked&&!options.signal.aborted){
     try{list=list.concat(rows((await trends())?.music,true))}catch{}
   }
   const matches=list.filter(item=>terms.length&&score(item)===terms.length);
@@ -556,7 +572,7 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
           let token="",seenTokens=new Set();
           const requestQuery=query?query+" official music video":"人気 official music video";
           for(let page=0;page<3;page++){
-            const data=await searchMusicWithFallback(search,loadTrends,musicHistoryRead,musicVideoRows,{query:token?"":requestQuery,token:token||null},{signal:controller.signal,onRequestState:phase=>{if(current())this.requestWaiting=phase==="cooldown"||phase==="retrying";}},query);
+            const data=await searchMusicWithFallback(search,loadTrends,musicHistoryRead,musicVideoRows,{query:token?"":requestQuery,token:token||null},{signal:controller.signal,onRequestState:phase=>{if(current())this.requestWaiting=phase==="cooldown"||phase==="retrying";}},query,fetchChannel);
             if(!current())return;this.localFallback=!!data.localFallback;
             const byId=new Map(this.rows.map(row=>[row.id,row]));
             for(const row of (data.rankedRows??musicVideoRows(data,!!query)))if(!byId.has(row.id))byId.set(row.id,row);
