@@ -222,7 +222,7 @@ function musicViewNumber(value,depth=0){
   const x=s.match(/^(?:(\d+)億)?(?:(\d+)万)?(?:(\d+)千)?(\d+)?$/);return x&&/[億万千]/.test(s)?Number(x[1]||0)*1e8+Number(x[2]||0)*1e4+Number(x[3]||0)*1e3+Number(x[4]||0):0;
 }
 function musicViewCount(row){for(const v of [row.viewCount,row.statistics?.viewCount,row.viewCounts,row.views,row.viewCountText,row.view_count,row.viewsCount,row.view_count_text,row.stats]){const n=musicViewNumber(v);if(n>0)return n;}return 0;}
-export function musicVideoRows(data){
+export function musicVideoRows(data,allowUnlabelled=false){
   const rows=Array.isArray(data)?data:Array.isArray(data?.items)?data.items:[];
   const seen=new Set(),result=[];
   function text(value){
@@ -241,7 +241,7 @@ export function musicVideoRows(data){
     if(["MUSIC_VIDEO_TYPE_ATV","MUSIC_VIDEO_TYPE_UGC","MUSIC_VIDEO_TYPE_PODCAST_EPISODE"].includes(kind))continue;
     const explicit=row.isMusicVideo===true||["MUSIC_VIDEO_TYPE_OMV","MUSIC_VIDEO","OFFICIAL_MUSIC_VIDEO"].includes(kind);
     const label=/(?:music\s*video|ミュージック[・\s]?ビデオ|ミュージックビデオ|(?:^|[^A-Za-z0-9])M\.?V\.?(?:$|[^A-Za-z0-9]))/i.test(title);
-    if(!explicit&&!label)continue;
+    if(!explicit&&!label&&!(allowUnlabelled&&title.trim()&&!kind))continue;
     seen.add(id);
     const thumbnailSources=musicThumbnailSources(row,id),avatarSources=musicAvatarSources(row);
     const duration=typeof row.duration==="string"&&/^\d{1,3}(?::\d{2}){1,2}$/.test(row.duration)?row.duration:"";
@@ -525,7 +525,7 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
             const data=await search({query:token?"":requestQuery,token:token||null},{signal:controller.signal,onRequestState:phase=>{if(current())this.requestWaiting=phase==="cooldown"||phase==="retrying";}});
             if(!current())return;
             const byId=new Map(this.rows.map(row=>[row.id,row]));
-            for(const row of musicVideoRows(data))if(!byId.has(row.id))byId.set(row.id,row);
+            for(const row of musicVideoRows(data,!!query))if(!byId.has(row.id))byId.set(row.id,row);
             this.rows=[...byId.values()];
             const next=String(data?.continuationToken||data?.nextToken||"");
             if(this.rows.length||!next||seenTokens.has(next))break;
