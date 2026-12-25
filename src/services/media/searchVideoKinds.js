@@ -5,6 +5,29 @@ export function searchQueryForKind(keyword,kind){
   const query=String(keyword||"").trim();
   return kind==="short"&&query&&!/(?:^|\s)#shorts(?:\s|$)/i.test(query)?query+" #shorts":query;
 }
+function kazuSearchRows(input){
+  const rows=[];
+  function visit(x,depth=0){
+    if(!x||typeof x!=="object"||depth>8)return;
+    if(Array.isArray(x)){for(const item of x)visit(item,depth+1);return}
+    if(x.type==="channel"||x.type==="playlist"){rows.push(x);return}
+    const videoId=x.videoId||x.video_id||x.navigationEndpoint?.watchEndpoint?.videoId||(/^[\w-]{11}$/.test(x.id||"")&&x.title?x.id:"");
+    if(videoId){
+      const title=typeof x.title==="string"?x.title:x.title?.simpleText||x.title?.runs?.map(v=>v.text).join("")||"";
+      rows.push({...x,videoId,title});return
+    }
+    for(const key of ["items","contents","sections","results","videos","shorts","data","videoRenderer","compactVideoRenderer","itemSectionRenderer","sectionListRenderer"])visit(x[key],depth+1);
+  }
+  visit(input);return rows;
+}
+function kazuNextSearchToken(data){
+  for(const x of [data,data?.data,data?.results]){
+    const token=x?.continuationToken||x?.nextToken||x?.continuation||x?.nextPageToken;
+    if(typeof token==="string"&&token.trim())return token.trim();
+  }
+  return "";
+}
+function kazuPlainResults(data,normalize){const long=[],other=[];for(const row of normalize(kazuSearchRows(data)))(row.type==="channel"||row.type==="playlist"?other:long).push(row);return {long,other}}
 export function splitSearchVideoKinds(data,normalize){
   const shortRecords=rankShorts(data),shortIds=new Set(shortRecords.map(row=>row.id));
   const rows=normalize(Array.isArray(data)?data:data?.items);
@@ -102,19 +125,17 @@ export function createKazuSearchOptions(search,normalize,decorate=rows=>rows,rea
         else{this.loading=true;this.loadingMore=false;this.error=null;this.loadMoreError=null;this.videos=[];this.otherResults=[];this.usedTokens.clear();this.continuationToken=null}
         let next=token;
         try{
-          // If the first page has no matching videos, check one extra page.
-          // The continuation button remains usable even when both pages are empty.
-          for(let page=0;page<(append?1:2);page++){
+          {
             const data=await search({query:next?"":searchQueryForKind(query,kind),token:next},{signal:controller.signal});
             if(!current())return;
-            const groups=splitSearchVideoKinds(data,normalize),incoming=decorate(groups[kind]);
+            const groups=kind==="long"?kazuPlainResults(data,normalize):splitSearchVideoKinds(data,normalize),incoming=decorate(groups[kind]);
             this.videos=mergeSearchRows(this.videos,incoming);
             if(kind==="long")this.otherResults=mergeSearchRows(this.otherResults,decorate(groups.other));
-            const continuation=String(data?.continuationToken||data?.nextToken||"").trim();
+            const continuation=kazuNextSearchToken(data);
             next=continuation&&!this.usedTokens.has(continuation)?continuation:null;
             if(next)this.usedTokens.add(next);
             this.continuationToken=next;
-            if(this.videos.length||!next)break;
+            
           }
         }catch(error){
           if(!current()||error?.name==="AbortError")return;
