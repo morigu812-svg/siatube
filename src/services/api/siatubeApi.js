@@ -320,15 +320,16 @@ export function normalizeKazuProxyResponse(result, proxyUsed) {
       const message = typeof payload === "string" ? payload :
         typeof payload?.error === "string" ? payload.error :
         typeof payload?.message === "string" ? payload.message : "";
-      const match = /^(?:Request failed with status(?: code)?|HTTP)\s*:?\s*(401|403|429)\b/i.exec(message.trim());
+      const match = /^(?:Request failed with status(?: code)?|HTTP)\s*:?\s*([45]\d{2})\b/i.exec(message.trim());
       if (match) {
         normalized.status = Number(match[1]);
         if (typeof payload === "string") normalized.payload = {error:payload};
-      } else if (payload?.ok === false && [401,403,429].includes(Number(payload.status))) {
-        normalized.status = Number(payload.status);
+      } else if ((payload?.ok === false || payload?.error) && /^[45]\d{2}$/.test(String(payload.status ?? payload.statusCode))) {
+        normalized.status = Number(payload.status ?? payload.statusCode);
       }
     }
   }
+  if (normalized.status >= 400) normalized.retryAfter ??= payload?.retryAfter;
   normalized.ok = normalized.ok && normalized.status >= 200 && normalized.status < 300;
   return normalized;
 }
