@@ -257,7 +257,6 @@ async function runChallengeWithoutLock({ send, signal, solve = solveGuardChallen
 }
 
 async function runChallenge(options) {
-  const progressTimer = setTimeout(() => emitProgress("working"), 250);
   try {
     const locks = globalThis.navigator?.locks;
     if (locks && typeof locks.request === "function") {
@@ -270,7 +269,6 @@ async function runChallenge(options) {
       await runChallengeWithoutLock(options);
     }
   } finally {
-    clearTimeout(progressTimer);
     emitProgress("idle");
   }
 }
