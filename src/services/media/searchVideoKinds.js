@@ -5,6 +5,27 @@ export function searchQueryForKind(keyword,kind){
   const query=String(keyword||"").trim();
   return kind==="short"&&query&&!/(?:^|\s)#shorts(?:\s|$)/i.test(query)?query+" #shorts":query;
 }
+function kazuPublishedMillis(value,now){
+  const text=String(value??"").normalize("NFKC").trim().toLowerCase();
+  if(!text)return -Infinity;
+  if(/^\d{10,13}$/.test(text))return Number(text)*(text.length===10?1000:1);
+  if(/^(たった今|just now)$/.test(text))return now;
+  if(/^(昨日|yesterday)$/.test(text))return now-86400000;
+  const relative=text.match(/(\d+)\s*(秒|分|時間|日|週間?|[かヶカケ箇]?月|年|second|minute|hour|day|week|month|year)s?\s*(?:前|ago)/);
+  if(relative){
+    const unit=relative[2];
+    const seconds=/秒|second/.test(unit)?1:/分|minute/.test(unit)?60:/時間|hour/.test(unit)?3600:
+      /日|day/.test(unit)?86400:/週|week/.test(unit)?604800:/月|month/.test(unit)?2592000:31536000;
+    return now-Number(relative[1])*seconds*1000;
+  }
+  const date=Date.parse(text.replace(/(\d{4})年(\d+)月(\d+)日/,"$1/$2/$3"));
+  return Number.isFinite(date)?date:-Infinity;
+}
+function kazuNewestVideos(rows){
+  const now=Date.now();
+  return rows.map(row=>({row,time:kazuPublishedMillis(row.publishedAt,now)}))
+    .sort((a,b)=>a.time===b.time?0:b.time-a.time).map(entry=>entry.row);
+}
 function kazuSearchRows(input){
   const rows=[];
   function visit(x,depth=0){
@@ -14,7 +35,7 @@ function kazuSearchRows(input){
     const videoId=x.videoId||x.video_id||x.navigationEndpoint?.watchEndpoint?.videoId||(/^[\w-]{11}$/.test(x.id||"")&&x.title?x.id:"");
     if(videoId){
       const title=typeof x.title==="string"?x.title:x.title?.simpleText||x.title?.runs?.map(v=>v.text).join("")||"";
-      rows.push({...x,videoId,title});return
+      rows.push({...x,videoId,title,publishedTime:x.publishedTime||x.publishedAt||x.publishedTimeText?.simpleText||x.publishDate||x.uploadDate||""});return
     }
     for(const key of ["items","contents","sections","results","videos","shorts","data","videoRenderer","compactVideoRenderer","itemSectionRenderer","sectionListRenderer"])visit(x[key],depth+1);
   }
@@ -130,6 +151,7 @@ export function createKazuSearchOptions(search,normalize,decorate=rows=>rows,rea
             if(!current())return;
             const groups=kind==="long"?kazuPlainResults(data,normalize):splitSearchVideoKinds(data,normalize),incoming=decorate(groups[kind]);
             this.videos=mergeSearchRows(this.videos,incoming);
+            if(kind==="long")this.videos=kazuNewestVideos(this.videos);
             if(kind==="long")this.otherResults=mergeSearchRows(this.otherResults,decorate(groups.other));
             const continuation=kazuNextSearchToken(data);
             next=continuation&&!this.usedTokens.has(continuation)?continuation:null;
