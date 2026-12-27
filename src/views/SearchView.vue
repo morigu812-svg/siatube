@@ -1,53 +1,24 @@
-<template>
-  <div>
-    <!-- 通常読み込み中 -->
-    <div v-if="loading || retrying" class="loading">
-      {{ retrying ? "再読み込み中…" : "読み込み中…" }}
-    </div>
-
-    <!-- エラー表示 -->
-    <div v-if="error" class="error">
-      {{ error }}
-      <button @click="retry" class="retry-btn" :disabled="retrying">
-        {{ retrying ? "再読み込み中…" : "再試行" }}
-      </button>
-    </div>
-
-    <!-- 成功時の動画リスト -->
-    <VideoList
-      v-if="!loading && !error && videos.length"
-      :videos="videos"
-      :title="`検索結果: ${query}`"
-    />
-
-    <!-- 検索結果なし -->
-    <div v-if="!loading && !error && videos.length === 0" class="no-results">
-      検索結果が見つかりませんでした。
-    </div>
-
-    <div v-if="!loading && !error && videos.length" class="load-more-row">
-      <div>
-        <button
-          v-if="continuationToken"
-          type="button"
-          class="retry-btn"
-          :disabled="loadingMore"
-          @click="loadMore"
-        >
-          {{ loadingMore ? "さらに読み込み中…" : "検索結果をさらに表示" }}
-        </button>
-        <p v-if="loadMoreError" class="error">{{ loadMoreError }}</p>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script>
+import {createVNode as X} from "vue";
+import {rankShorts} from "@/services/media/shortsFeed.js";
 import VideoList from "@/components/video/VideoList.vue";
 import { search as searchSiaTube } from "@/services/api/siatubeApi.js";
 import { normalizeSearchItems } from "@/services/api/siatubeAdapters.js";
 
 export default {
+ render:function(){
+ const h=X, vm=this, busy=vm.loading||vm.retrying;
+ return h("div",null,[
+h("div",{role:"group","aria-label":"動画の種類",style:"display:flex;gap:8px;padding:12px 8px"},["すべて","ロング","ショート"].map((label,i)=>{
+ const kind=["all","long","short"][i],active=vm.kind===kind;
+ return h("button",{key:kind,type:"button","aria-pressed":active,onClick:()=>vm.kind=kind,style:"cursor:pointer;border:0;border-radius:10px;padding:8px 16px;font:inherit;font-weight:600;color:"+(active?"var(--bg-primary,#fff)":"var(--text-primary,#111)")+";background:"+(active?"var(--text-primary,#111)":"rgba(128,128,128,.16)")},label)
+})), busy?h("div",{class:"loading"},vm.retrying?"再読み込み中…":"読み込み中…"):null,
+ vm.error?h("div",{class:"error"},[vm.error,h("button",{class:"retry-btn",disabled:vm.retrying,onClick:vm.retry},"再試行")]):null,
+ !vm.loading&&!vm.error?(vm.shownRows.length?h(VideoList,{videos:vm.shownRows,title:"検索結果: "+vm.query}):h("div",{class:"no-results"},"検索結果が見つかりませんでした。")):null,
+ !vm.loading&&!vm.error&&(vm.continuationToken||vm.loadMoreError)?h("div",{class:"load-more-row"},[h("div",null,[
+ vm.continuationToken?h("button",{type:"button",class:"retry-btn",disabled:vm.loadingMore,onClick:vm.loadMore},vm.loadingMore?"さらに読み込み中…":"検索結果をさらに表示"):null,
+ vm.loadMoreError?h("p",{class:"error"},vm.loadMoreError):null])]):null]);
+},
   components: { VideoList },
   props: {
     query: {
@@ -57,7 +28,7 @@ export default {
   },
   data() {
     return {
-      videos: [],
+      kind: "all", videos: [],
       loading: false,
       error: null,
       lastQuery: "",
@@ -68,10 +39,16 @@ export default {
       searchSequence: 0,
     };
   },
+  computed: {
+    shownRows(){
+      if(this.kind==="all")return this.videos.filter(row=>!row.shortExtra);
+      return this.videos.filter(row=>row.type==="video" && row.shortClip===(this.kind==="short"));
+    }
+  },
   watch: {
     query: {
       immediate: true,
-      handler(newQuery) {
+      handler(newQuery) { this.kind="all";
         document.title = newQuery ? `${newQuery} - 検索` : "検索結果";
         if (newQuery) {
           this.lastQuery = newQuery;
@@ -107,7 +84,13 @@ export default {
         const data = await searchSiaTube({ query: token ? "" : q, token });
         if (sequence !== this.searchSequence) return;
 
-        const incoming = normalizeSearchItems(data?.items);
+        const clips=rankShorts(data), ids=new Set(clips.map(c=>c.id));
+        const incoming=normalizeSearchItems(data?.items).map(row=>({...row,shortClip:ids.has(row.id)}));
+        const present=new Set(incoming.filter(row=>row.type==="video").map(row=>row.id));
+        for(const clip of clips)if(!present.has(clip.id)){
+          const [row]=normalizeSearchItems([{type:"video",videoId:clip.id,title:clip.title,channelName:clip.channel}]);
+          if(row)incoming.push({...row,shortClip:true,shortExtra:true});
+        }
         if (append) {
           const seen = new Set(
             this.videos.map((item) => `${item.type}:${item.id}:${item.playlistId || ""}`)
