@@ -530,7 +530,7 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
             try{const trend=await loadTrends();if(!current())return;this.rows=musicVideoRows(trend?.music)}catch(error){if(!current())return;kazuClearMusicCachesOnError(error)}
             if(this.rows.length)return;
           }
-          const data=await search({query:searchQueryForKind(query||"人気","long"),token:null},{
+          const data=await search({query:(query ? searchQueryForKind(query,"long")+" official music video" : "人気"),token:null},{
             signal:controller.signal,
             onRequestState:phase=>{if(current())this.requestWaiting=phase==="cooldown"||phase==="retrying";}
           });
