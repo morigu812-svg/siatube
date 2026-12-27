@@ -27,7 +27,7 @@ function kazuNextSearchToken(data){
   }
   return "";
 }
-function kazuPlainResults(data,normalize){const long=[],other=[];for(const row of normalize(kazuSearchRows(data)))(row.type==="channel"||row.type==="playlist"?other:long).push(row);return {long,other}}
+export function kazuPlainResults(data,normalize){const long=[],other=[];for(const row of normalize(kazuSearchRows(data)))(row.type==="channel"||row.type==="playlist"?other:long).push(row);return {long,other}}
 export function splitSearchVideoKinds(data,normalize){
   const shortRecords=rankShorts(data),shortIds=new Set(shortRecords.map(row=>row.id));
   const rows=normalize(Array.isArray(data)?data:data?.items);

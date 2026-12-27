@@ -1,7 +1,8 @@
 import { kazuUserErrorMessage } from "../diagnostics/userErrorMessage.js";
 import { normalizeKazuEmbeddedRaster } from "./thumbnailDisplay.js";
 import { kazuThumbnailWidth } from "./thumbnailQuality.js";
-import { kazuChannelIcon } from "../api/siatubeAdapters.js";
+import { kazuPlainResults, mergeSearchRows, searchQueryForKind } from "./searchVideoKinds.js";
+import { kazuChannelIcon, normalizeSearchItems } from "../api/siatubeAdapters.js";
 import { kazuReportError, kazuClearMusicCachesOnError } from "../diagnostics/errorReporter.js";
 import { loadAutoplay } from "../storage/settingsManager.js";
 
@@ -222,6 +223,16 @@ function musicViewNumber(value,depth=0){
   const x=s.match(/^(?:(\d+)億)?(?:(\d+)万)?(?:(\d+)千)?(\d+)?$/);return x&&/[億万千]/.test(s)?Number(x[1]||0)*1e8+Number(x[2]||0)*1e4+Number(x[3]||0)*1e3+Number(x[4]||0):0;
 }
 function musicViewCount(row){for(const v of [row.viewCount,row.statistics?.viewCount,row.viewCounts,row.views,row.viewCountText,row.view_count,row.viewsCount,row.view_count_text,row.stats]){const n=musicViewNumber(v);if(n>0)return n;}return 0;}
+function musicSearchRows(data){
+  const {long}=kazuPlainResults(data,normalizeSearchItems);
+  return mergeSearchRows([],long).map(row=>{
+    const thumbnailSources=musicThumbnailSources(row,row.id);
+    const avatarSources=musicAvatarSources(row);
+    return {...row,stats:row.viewCountText||"",thumbnailSources,avatarSources,
+      thumbnail:thumbnailSources[0]||"",avatar:avatarSources[0]||""};
+  });
+}
+
 export function musicVideoRows(data){
   const rows=Array.isArray(data)?data:Array.isArray(data?.items)?data.items:[];
   const seen=new Set(),result=[];
@@ -519,18 +530,11 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
             try{const trend=await loadTrends();if(!current())return;this.rows=musicVideoRows(trend?.music)}catch(error){if(!current())return;kazuClearMusicCachesOnError(error)}
             if(this.rows.length)return;
           }
-          let token="",seenTokens=new Set();
-          const requestQuery=query?query+" official music video":"人気 official music video";
-          for(let page=0;page<3;page++){
-            const data=await search({query:token?"":requestQuery,token:token||null},{signal:controller.signal,onRequestState:phase=>{if(current())this.requestWaiting=phase==="cooldown"||phase==="retrying";}});
-            if(!current())return;
-            const byId=new Map(this.rows.map(row=>[row.id,row]));
-            for(const row of musicVideoRows(data))if(!byId.has(row.id))byId.set(row.id,row);
-            this.rows=[...byId.values()];
-            const next=String(data?.continuationToken||data?.nextToken||"");
-            if(this.rows.length||!next||seenTokens.has(next))break;
-            seenTokens.add(next);token=next;
-          }
+          const data=await search({query:searchQueryForKind(query||"人気","long"),token:null},{
+            signal:controller.signal,
+            onRequestState:phase=>{if(current())this.requestWaiting=phase==="cooldown"||phase==="retrying";}
+          });
+          if(current())this.rows=musicSearchRows(data);
         }catch(error){if(current())this.error=kazuUserErrorMessage(error,this.query?"search":"music")}
         finally{if(seq===this.sequence){this.loading=false;this.requestWaiting=false;this.controller=null;if(this.section!=="bgm")this.scheduleMusicAvatars(seq);}}
       },
@@ -636,7 +640,7 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
         nav("history","履歴",this.section==="history"&&!selected,()=>this.navigate("","history"))]);
       const listClass=this.isResults?"kazu-music-results":"kazu-music-grid";
       const skeleton=h("div",{class:listClass,"aria-busy":"true","aria-label":"読み込み中"},Array.from({length:6},(_,i)=>h("div",{key:i,class:"kazu-music-skeleton"},[h("div",{class:"kazu-music-thumb"}),h("span",{class:"kazu-music-line"}),h("span",{class:"kazu-music-line short"})])));
-      const status=this.loading?(this.requestWaiting?h("div",{class:"kazu-music-status",role:"status","aria-live":"polite"},[h("p",null,"通信の回復を待っています。回復後に自動で読み込みます。"),skeleton]):skeleton):this.error?h("div",{class:"kazu-music-status",role:"alert"},[h("p",null,this.error),h("button",{type:"button",onClick:()=>this.loadMusic(this.query)},"再試行")]):!this.rows.length?h("p",{class:"kazu-music-status"},this.section==="history"?"再生履歴はまだありません。":"ミュージックビデオが見つかりませんでした。"):h("div",{class:listClass},this.rows.map(card));
+      const status=this.loading?(this.requestWaiting?h("div",{class:"kazu-music-status",role:"status","aria-live":"polite"},[h("p",null,"通信の回復を待っています。回復後に自動で読み込みます。"),skeleton]):skeleton):this.error?h("div",{class:"kazu-music-status",role:"alert"},[h("p",null,this.error),h("button",{type:"button",onClick:()=>this.loadMusic(this.query)},"再試行")]):!this.rows.length?h("p",{class:"kazu-music-status"},this.section==="history"?"再生履歴はまだありません。":"動画が見つかりませんでした。"):h("div",{class:listClass},this.rows.map(card));
       const browse=h("div",{class:"kazu-music-feed"},[
         h("nav",{class:"kazu-music-chips","aria-label":"カテゴリ"},[chip("","すべて"),h("button",{type:"button",class:{active:this.section==="bgm"},onClick:()=>this.navigate("","bgm"),"aria-pressed":this.section==="bgm"},"LINK BASE BGM"),h("button",{type:"button",onClick:()=>this.navigate("","ai")},"✦ AIプレイリスト"),...musicSections.slice(1).map(([q,label])=>chip(q,label))]),
         this.section==="history"?h("h2",{style:"font-size:20px;margin:12px 0"},"再生履歴"):this.query?h("h2",{class:"kazu-mobile-page-title"},this.query==="人気"?"人気の曲":this.query+" の検索結果"):null,status,h("small",{class:"kazu-music-release"},"KazuMusic v2.2.102")]);
