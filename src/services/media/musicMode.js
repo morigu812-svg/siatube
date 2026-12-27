@@ -223,22 +223,8 @@ function musicViewNumber(value,depth=0){
   const x=s.match(/^(?:(\d+)億)?(?:(\d+)万)?(?:(\d+)千)?(\d+)?$/);return x&&/[億万千]/.test(s)?Number(x[1]||0)*1e8+Number(x[2]||0)*1e4+Number(x[3]||0)*1e3+Number(x[4]||0):0;
 }
 function musicViewCount(row){for(const v of [row.viewCount,row.statistics?.viewCount,row.viewCounts,row.views,row.viewCountText,row.view_count,row.viewsCount,row.view_count_text,row.stats]){const n=musicViewNumber(v);if(n>0)return n;}return 0;}
-function isKazuOfficialMV(row){
-  const title=String(row.title||"").normalize("NFKC").toLowerCase();
-  const kind=String(row.musicVideoType||row.videoType||row.contentType||"").toUpperCase();
-  if(row.isShort||row.isShorts||row.isLive||row.isUpcoming||
-    /^(shorts?|live|upcoming|reel|playlist|channel)$/i.test(row.type)||
-    /SHORT|REEL|MUSIC_VIDEO_TYPE_(ATV|UGC|PODCAST_EPISODE)/.test(kind)||
-    /\/shorts\//i.test(row.url||row.videoUrl||""))return false;
-  if(/\b(?:unofficial|fan[\s-]*made|covers?|covered by|reactions?|reacts?|lyrics?|audio|karaoke|teaser|trailer|visualizer|shorts?|live performance|dance practice|behind the scenes|making of|reupload|sped up|slowed)\b|非公式|歌ってみた|踊ってみた|弾いてみた|カバー|カラオケ|歌詞動画|歌詞付き|リリックビデオ|リアクション|切り抜き|メイキング|予告編|転載/.test(title))return false;
-  if(kind==="MUSIC_VIDEO_TYPE_OMV"||kind==="OFFICIAL_MUSIC_VIDEO"||row.isOfficialMusicVideo===true)return true;
-  const label=title.replace(/[「」【】()[\]｜|:._・-]+/g," ").replace(/\s+/g," ");
-  const mv=/(?:\bm ?v\b|\bmusic ?video\b|ミュージック ?ビデオ)/.test(label);
-  return mv&&(/\bofficial\b|公式|オフィシャル/.test(label)||
-    row.isOfficialArtistChannel===true||row.channel?.isOfficialArtistChannel===true);
-}
-function musicSearchRows(data,officialOnly){
-  const {long}=kazuPlainResults(data,rows=>normalizeSearchItems(officialOnly?rows.filter(isKazuOfficialMV):rows));
+function musicSearchRows(data){
+  const {long}=kazuPlainResults(data,normalizeSearchItems);
   return mergeSearchRows([],long).map(row=>{
     const thumbnailSources=musicThumbnailSources(row,row.id);
     const avatarSources=musicAvatarSources(row);
@@ -548,7 +534,7 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
             signal:controller.signal,
             onRequestState:phase=>{if(current())this.requestWaiting=phase==="cooldown"||phase==="retrying";}
           });
-          if(current())this.rows=musicSearchRows(data,query);
+          if(current())this.rows=musicSearchRows(data);
         }catch(error){if(current())this.error=kazuUserErrorMessage(error,this.query?"search":"music")}
         finally{if(seq===this.sequence){this.loading=false;this.requestWaiting=false;this.controller=null;if(this.section!=="bgm")this.scheduleMusicAvatars(seq);}}
       },
