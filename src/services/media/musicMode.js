@@ -223,8 +223,31 @@ function musicViewNumber(value,depth=0){
   const x=s.match(/^(?:(\d+)億)?(?:(\d+)万)?(?:(\d+)千)?(\d+)?$/);return x&&/[億万千]/.test(s)?Number(x[1]||0)*1e8+Number(x[2]||0)*1e4+Number(x[3]||0)*1e3+Number(x[4]||0):0;
 }
 function musicViewCount(row){for(const v of [row.viewCount,row.statistics?.viewCount,row.viewCounts,row.views,row.viewCountText,row.view_count,row.viewsCount,row.view_count_text,row.stats]){const n=musicViewNumber(v);if(n>0)return n;}return 0;}
+function musicNonShortRows(rows,data){
+  const shorts=new Set();
+  function visit(node,depth=0){
+    if(!node||typeof node!=="object"||depth>8)return;
+    if(Array.isArray(node)){for(const child of node)visit(child,depth+1);return;}
+    if(node.shorts){
+      for(const row of kazuPlainResults(node.shorts,items=>items).long)shorts.add(row.videoId);
+    }
+    for(const key of ["items","contents","sections","results","videos","data","itemSectionRenderer","sectionListRenderer"])visit(node[key],depth+1);
+  }
+  visit(data);
+  for(const row of rows){
+    const endpoint=row.navigationEndpoint;
+    if(row.isShort===true||row.isShorts===true||row.isShortFormVideo===true||
+      endpoint?.reelWatchEndpoint||row.reelWatchEndpoint||
+      [row.type,row.videoType,row.contentType].some(value=>/^(?:shorts?|shorts?video|shortformvideo|reel|reelitem|shortslockupviewmodel)$/i.test(String(value||"").replace(/[\s_-]/g,"")))||
+      [row.url,row.href,row.videoUrl,endpoint?.commandMetadata?.webCommandMetadata?.url].some(url=>/\/shorts\//i.test(url))||
+      row.thumbnailOverlays?.some?.(item=>item?.thumbnailOverlayTimeStatusRenderer?.style==="SHORTS")||
+      /#(?:shorts?\b|youtubeshorts\b|ショート(?:動画)?(?:\s|$))/i.test(String(row.title||"").normalize("NFKC")))
+      shorts.add(row.videoId);
+  }
+  return rows.filter(row=>!shorts.has(row.videoId));
+}
 function musicSearchRows(data){
-  const {long}=kazuPlainResults(data,normalizeSearchItems);
+  const {long}=kazuPlainResults(data,rows=>normalizeSearchItems(musicNonShortRows(rows,data)));
   return mergeSearchRows([],long).map(row=>{
     const thumbnailSources=musicThumbnailSources(row,row.id);
     const avatarSources=musicAvatarSources(row);
