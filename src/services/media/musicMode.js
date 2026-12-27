@@ -495,7 +495,7 @@ function musicNavIcon(h,name){
   return h("svg",{viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":1.8,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"},[h("path",{d:paths[name]||paths.music})]);
 }
 function musicQueryRows(data){
-  return normalizeSearchItems(data?.items).filter(row=>row.type==="video").map(row=>{
+  return normalizeSearchItems(data?.items).map(row=>{
     const thumbnailSources=musicThumbnailSources(row,row.id);
     const avatarSources=musicAvatarSources(row);
     return {...row,stats:row.viewCountText||"",thumbnailSources,avatarSources,
@@ -563,9 +563,9 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
         try{
           const data=await search({query:"",token},{signal:controller.signal});
           if(seq!==this.sequence||controller.signal.aborted)return;
-          const seen=new Set(this.rows.map(row=>row.id));
+          const itemKey=row=>JSON.stringify([row.type,row.id,row.playlistId||""]);const seen=new Set(this.rows.map(itemKey));
           for(const row of musicQueryRows(data)){
-            if(!seen.has(row.id)){seen.add(row.id);this.rows.push(row);}
+            if(!seen.has(itemKey(row))){seen.add(itemKey(row));this.rows.push(row);}
           }
           this.musicToken=data?.continuationToken||null;
           this.scheduleMusicAvatars(seq);
@@ -609,7 +609,7 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
       activateTrack(row){
         if(!row)return;
         const bgm=this.$refs?.bgm?.$refs?.audio;if(bgm&&!bgm.paused)bgm.pause();
-        this.activeTrack=row;this.activeQueue=this.rows.slice();this.activeIsAi=this.section==="ai";
+        this.activeTrack=row;this.activeQueue=this.rows.filter(row=>row.type!=="channel");this.activeIsAi=this.section==="ai";
         this.activeRoute={...(this.$route?.query||{})};delete this.activeRoute.v;
         musicHistoryAdd(row);
       },
@@ -654,13 +654,13 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
       const thumbnail=row=>h("div",{class:"kazu-music-thumb"},[
         row.thumbnail?h("img",{key:row.thumbnail,src:row.thumbnail,alt:"",loading:"lazy",decoding:"async",referrerpolicy:"no-referrer",onError:event=>advanceMusicImage(row,"thumbnail",event.target.getAttribute("src")),onLoad:event=>{const image=event.target,src=image.getAttribute("src");if(/^https:\/\/i\.ytimg\.com\/vi_webp\//i.test(src||"")&&image.naturalWidth>0&&image.naturalWidth<320)advanceMusicImage(row,"thumbnail",src)}}):h("span",{class:"kazu-music-placeholder"},"♫"),
         row.duration?h("span",{class:"kazu-music-duration"},row.duration):null]);
-      const card=row=>h("button",{type:"button",key:row.id,class:"kazu-music-card",onClick:()=>this.select(row),"aria-label":row.title},[
+      const card=row=>row.type==="channel"?h("a",{class:"kazu-music-card",key:JSON.stringify([row.type,row.id,row.playlistId||""]),href:"https://www.youtube.com/channel/"+encodeURIComponent(row.id),target:"_blank",rel:"noopener noreferrer"},[h("div",{class:"kazu-music-thumb"},[row.channelIcon?h("img",{src:row.channelIcon,alt:"",loading:"lazy"}):null]),h("div",{class:"kazu-music-meta"},[h("div",{class:"kazu-music-card-title"},row.name||row.channel),h("div",{class:"kazu-music-byline"},"チャンネル "+(row.subscriberCount||""))])]):h("button",{type:"button",key:JSON.stringify([row.type,row.id,row.playlistId||""]),class:"kazu-music-card",onClick:()=>this.select(row),"aria-label":row.title},[
         thumbnail(row),h("div",{class:"kazu-music-detail"},[avatar(row),h("div",{class:"kazu-music-meta"},[
           h("div",{class:"kazu-music-card-title"},row.title),h("div",{class:"kazu-music-byline"},row.channel),
           row.stats?h("div",{class:"kazu-music-stats"},row.stats):null])])]);
       const nav=(name,label,active,go)=>h("button",{type:"button",class:{active},onClick:go,"aria-current":active?"page":undefined},[musicNavIcon(h,name),h("span",null,label)]);
       const chip=(q,label)=>h("button",{type:"button",key:q,class:{active:this.query===q&&!this.section},"aria-pressed":this.query===q&&!this.section,onClick:()=>this.navigate(q)},label);
-      const selected=this.selected,playing=this.activeTrack||selected,queue=this.activeQueue?.length?this.activeQueue:this.rows,aiPlaying=this.activeIsAi||(!this.activeTrack&&this.section==="ai");
+      const selected=this.selected,playing=this.activeTrack||selected,queue=this.activeQueue?.length?this.activeQueue:this.rows.filter(row=>row.type!=="channel"),aiPlaying=this.activeIsAi||(!this.activeTrack&&this.section==="ai");
       const navPanel=h("nav",{class:"kazu-music-nav","aria-label":"ナビゲーション"},[
         nav("home","ホーム",!this.query&&!this.section,()=>this.navigate()),nav("popular","人気",this.query==="人気",()=>this.navigate("人気")),
         h("hr"),h("div",{class:"kazu-music-nav-label"},"探索"),
