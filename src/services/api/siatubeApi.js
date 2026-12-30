@@ -657,6 +657,45 @@ async function getThumbnailJson(path, options = {}, videoId = "") {
   return normalizeThumbnailPayload(payload, { mode, videoId });
 }
 
+// Shared by the standard and Music search screens. Keep raw and continuation requests on their original API.
+async function kazuCatalogSearch(q,options,fallback){
+ const controller=new AbortController();
+ const cancel=()=>controller.abort();
+ const signal=options.signal;
+ if(signal?.aborted)throw signal.reason;
+ signal?.addEventListener('abort',cancel,{once:true});
+ const timer=setTimeout(cancel,15500);
+ try{
+  const url=new URL('https://bskmgytpfhmjhrclcohf.supabase.co/functions/v1/kazutube-search');
+  url.searchParams.set('q',q);
+  const res=await fetch(url,{signal:controller.signal,credentials:'omit'});
+  if(res.ok){
+   const data=await res.json();
+   const items=data.items.map(row=>{
+    const channelId=row.channelUrl?.match(/\/channel\/(UC[\w-]{22})/)?.[1]||'';
+    if(row.channelCard)return {type:'channel',channelName:row.title,channelId:new URL(row.href).pathname.split('/')[2]};
+    if(!row.id){
+     const playlistId=new URL(row.href).searchParams.get('list');
+     return {type:'playlist',playlistId,videoId:playlistId,title:row.title};
+    }
+    const [views,publishedTime]=String(row.meta||'').split(' • ');
+    const count=views.replaceAll(',','').match(/^([\d.]+)\s*([万億KM]?)/i);
+    const raw=count?Math.round(Number(count[1])*({'万':1e4,'億':1e8,K:1e3,M:1e6}[count[2].toUpperCase()]||1)):0;
+    return {type:'video',videoId:row.id,title:row.title,channelId,channelName:row.author,
+     duration:row.duration,isShort:!!row.short,viewCounts:{short:views,raw},publishedTime,
+     thumbnail:'https://i.ytimg.com/vi/'+row.id+'/hqdefault.jpg'};
+   });
+   if(items.length)return {items,continuationToken:null,source:data.source};
+  }
+ }catch(error){
+  if(signal?.aborted)throw error;
+ }finally{
+  clearTimeout(timer);
+  signal?.removeEventListener('abort',cancel);
+ }
+ return fallback();
+}
+
 export function search(input, options = {}) {
   const params = typeof input === "string" ? { q: input } : (input || {});
   const mergedOptions = typeof input === "object" && input !== null
@@ -667,6 +706,7 @@ export function search(input, options = {}) {
   const token = typeof params.token === "string" ? params.token.trim() : "";
   if (!q && !token) throw validationError("q or token is required");
 
+  if(params.catalog&&q&&!token&&!params.raw)return kazuCatalogSearch(q,mergedOptions,()=>search({...params,catalog:false},options));
   return getThumbnailJson("/api/search", {
     ...mergedOptions,
     query: {
