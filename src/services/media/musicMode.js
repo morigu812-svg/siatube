@@ -537,7 +537,7 @@ export function createKazuMusicView(h,search,loadTrends,StreamPlayer,fetchChanne
           if(this.section==="ai"){this.rows=this.aiPlaylistRows;return;}
           if(this.section==="history"){this.rows=musicHistoryRead().map(row=>{const thumbnailSources=musicThumbnailSources(row,row.id),avatarSources=musicAvatarSources(row);return {...row,thumbnailSources,avatarSources,thumbnail:thumbnailSources[0]||"",avatar:avatarSources[0]||""}});return}
           if(query){
-            const data=await search({query,token:null},{signal:controller.signal});
+            const data=await search({query,token:null,catalog:true},{signal:controller.signal});
             if(!current())return;
             this.rows=musicQueryRows(data);
             this.musicToken=data?.continuationToken||null;
