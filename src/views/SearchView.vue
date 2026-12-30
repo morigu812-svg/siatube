@@ -81,7 +81,7 @@ h("div",{role:"group","aria-label":"動画の種類",style:"display:flex;gap:8px
       }
 
       try {
-        const data = await searchSiaTube({ query: token ? "" : q, token });
+        const data = await searchSiaTube({ query: token ? "" : q, token, catalog:true });
         if (sequence !== this.searchSequence) return;
 
         const clips=rankShorts(data), ids=new Set(clips.map(c=>c.id));
