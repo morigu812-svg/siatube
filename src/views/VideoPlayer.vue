@@ -1,6 +1,6 @@
 <template>
   <div class="page-container yt-watch-page">
-    <div class="main-content" v-if="video || (resolvedStreamType === 'mp4' && videoId)">
+    <div class="main-content" v-if="videoId">
       <div class="main-video-wrapper">
         <StreamPlayer
           :videoId="videoId"
@@ -108,7 +108,7 @@
         "
       >
         <div class="video-meta">
-          <span>{{ viewCount.replace(/\s+/g, "") }}</span>
+          <span>{{ String(viewCount).replace(/\s+/g, "") }}</span>
           <span>・{{ relativeDate }}</span>
           <span
             v-if="extended_title && extended_title.trim() !== ''"
@@ -131,7 +131,7 @@
                 xmlns="http://www.w3.org/2000/svg"
                 xmlns:svg="http://www.w3.org/2000/svg"
                 preserveAspectRatio="xMidYMid meet"
-                transform="translate3d(0px, 0px, 0px)"
+                transform="translate(0, 0)"
               >
                 <defs>
                   <clipPath id="__lottie_element_402">
@@ -988,7 +988,9 @@ export default {
 
     // --- fetchのみ（JSONのみ対応）
     async fetchVideoData(id) {
-      const maxRetries = 3;
+      const maxRetries = 1;
+      this._videoController?.abort();
+      const controller=this._videoController=new AbortController();
       const sequence = ++this.videoRequestSequence;
       this.relatedRequestSequence += 1;
       this.loadingMore = false;
@@ -1004,6 +1006,7 @@ export default {
         this.error = null;
         const data = await fetchVideo(id, {
           depth: 2,
+          signal: controller.signal,
           retries: maxRetries,
           timeout: 15000,
         });
@@ -1197,6 +1200,8 @@ export default {
     window.addEventListener("storage", this._storageHandler);
   },
   beforeUnmount() {
+    this.videoRequestSequence++;
+    this._videoController?.abort();
     document.removeEventListener("click", this.handleClickOutside);
     document.removeEventListener("keydown", this.handleEscape);
     window.removeEventListener(

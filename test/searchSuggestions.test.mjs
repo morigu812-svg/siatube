@@ -35,15 +35,15 @@ function setup(t) {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-test("suggestions wait for two seconds of inactivity and use the latest input", async (t) => {
+test("suggestions wait for 250ms of inactivity and use the latest input", async (t) => {
   const search = setup(t);
   search.query.value = "first";
   search.onInput();
-  t.mock.timers.tick(1999);
+  t.mock.timers.tick(249);
   assert.equal(search.requests.length, 0);
   search.query.value = " latest ";
   search.onInput();
-  t.mock.timers.tick(1999);
+  t.mock.timers.tick(249);
   assert.equal(search.requests.length, 0);
   t.mock.timers.tick(1);
   assert.equal(search.requests.length, 1);
@@ -57,11 +57,11 @@ test("new input aborts old requests and ignores stale responses", async (t) => {
   const search = setup(t);
   search.query.value = "old";
   search.onInput();
-  t.mock.timers.tick(2000);
+  t.mock.timers.tick(250);
   search.query.value = "new";
   search.onInput();
   assert.equal(search.requests[0].signal.aborted, true);
-  t.mock.timers.tick(2000);
+  t.mock.timers.tick(250);
   search.requests[1].resolve(["new result"]);
   await flush();
   search.requests[0].resolve(["old result"]);
@@ -81,7 +81,7 @@ for (const action of ["clearQuery", "submitSearch", "unmount", "outside", "empty
       search.query.value = "  ";
       search.onInput();
     } else search[action]();
-    t.mock.timers.tick(2000);
+    t.mock.timers.tick(250);
     assert.equal(search.requests.length, 0);
   });
 }
@@ -104,7 +104,15 @@ test("search field opens local, newest-first search history and selecting an ent
   assert.equal(search.requests.length, 0);
 });
 test("history opens from touch and keyboard focus", () => {
-  assert.match(component, /@focus="showSearchHistory"/);
-  assert.match(component, /@click="showSearchHistory"/);
+  assert.match(component, /@focus="query.trim\(\) \? onInput\(\) : showSearchHistory\(\)"/);
+  assert.match(component, /@click="!suggestions.length/);
   assert.match(component, /@click="onSuggestionClick\(index\)"/);
+});
+
+test("search history has no expiry and does not discard older searches after 100 entries", t=>{
+  const search=setup(t);
+  for(let i=0;i<150;i++){search.query.value="query "+i;search.submitSearch();}
+  const saved=JSON.parse(search.storage.get("kazu-search-history-v1"));
+  assert.equal(saved.length,150);assert.equal(saved.at(-1),"query 0");
+  search.showSearchHistory();assert.equal(search.suggestions.value.length,150);
 });

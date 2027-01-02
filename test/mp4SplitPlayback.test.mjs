@@ -116,9 +116,10 @@ test("pair uses a shared controller, reports actual readiness, and disposes both
   const video=new Media(),audio=new Media(),events=[];
   let disposed=false, config;
   const binding=createMp4PairBinding({video,audio,videoUrl:url("v.mp4"),audioUrl:url("a.m4a"),
-    isCurrent:()=>true,getPercent:()=>null,onEvent:type=>events.push(type),
+    isCurrent:()=>true,getPercent:()=>null,onEvent:type=>events.push(type),initialTime:37,
     createSyncPlayback:opts=>{config=opts;return {wantsPlay:true,play(){video.paused=audio.paused=false},dispose(){disposed=true},setPlaybackRate(){}}}
   });
+  assert.equal(config.initialTime,37);
   assert.equal(config.videoSources[0].url,url("v.mp4"));assert.equal(config.audioSources.url,url("a.m4a"));
   binding.play();binding.inspect();assert.equal(events.at(-1),"playing");
   audio.readyState=2;binding.inspect();assert.equal(events.at(-1),"waiting");

@@ -65,6 +65,8 @@
 </template>
 
 <script setup>
+import { ensureHistoryEntry } from "@/services/storage/historyManager.js";
+import { readPlaybackProgress, savePlaybackProgress, progressStart } from "@/services/storage/playbackProgress.js";
 import { kazuUserErrorMessage } from "@/services/diagnostics/userErrorMessage.js";
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import PlayerSettings from "@/components/player/PlayerSettings.vue";
@@ -236,6 +238,9 @@ function clearAutoplayStartTimers() {
 }
 
 function destroyPlayer() {
+  if(progressVideoId)flushEducationProgress(progressVideoId);
+  clearInterval(progressTimer);
+  progressTimer=null;
   playerReady = false;
   endedHandled = false;
   showUnmutePrompt.value = false;
@@ -346,6 +351,11 @@ function handleUnmuteClick() {
   } catch {}
 }
 
+let progressTimer = null;
+let progressVideoId = "";
+function flushEducationProgress(id=props.videoId, completed=false) {
+  try { if(playerReady && player?.getCurrentTime)savePlaybackProgress(id,player.getCurrentTime(),player.getDuration(),completed); } catch {}
+}
 function initializePlayer(sequence) {
   if (
     sequence !== requestSequence ||
@@ -364,6 +374,12 @@ function initializePlayer(sequence) {
         if (sequence !== requestSequence) return;
         playerReady = true;
         iframeLoaded.value = true;
+        const start=progressStart(readPlaybackProgress(props.videoId),event.target.getDuration());
+        if(start)event.target.seekTo(start,true);
+        clearInterval(progressTimer);
+        const progressId=props.videoId;
+        progressVideoId=progressId;
+        progressTimer=setInterval(()=>flushEducationProgress(progressId),3000);
         resetInitialCaptions(event.target);
         if (autoplayEnabled.value) scheduleAutoplayStart(sequence, event.target);
         else if (repeatEnabled.value) startPlayerPlayback(event.target);
@@ -372,6 +388,7 @@ function initializePlayer(sequence) {
         if (sequence !== requestSequence) return;
         if ([0, 1, 2, 3, 5].includes(event.data)) iframeLoaded.value = true;
         if (event.data === 1) {
+          void ensureHistoryEntry({id:props.videoId,title:props.videoTitle==='情報なし'?'':props.videoTitle}).catch(()=>{});
           resetInitialCaptions(event.target,{firstPlaying:true});
           endedHandled = false;
           clearRepeatRestartTimers();
@@ -380,7 +397,8 @@ function initializePlayer(sequence) {
         if (event.data === 5 && autoplayEnabled.value) {
           startPlayerPlayback(event.target);
         }
-        if (event.data === 0) handlePlayerEnded();
+        if(event.data===2)flushEducationProgress();
+        if (event.data === 0) { flushEducationProgress(props.videoId,true); handlePlayerEnded(); }
       },
       onError: (event) => {
         if (sequence !== requestSequence) return;
@@ -460,7 +478,9 @@ function handleAutoplaySettingChange(event) {
   autoplayEnabled.value = nextEnabled;
 }
 
+function flushOnHide(){flushEducationProgress(progressVideoId);}
 onMounted(() => {
+  window.addEventListener("pagehide",flushOnHide);
   captureSupported.value = supportsEducationAmbientCapture();
   captureMotionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)") || null;
   syncCaptureMotionPreference();
@@ -473,6 +493,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener("pagehide",flushOnHide);
+  flushEducationProgress(progressVideoId);
+  clearInterval(progressTimer);
   captureDisposed = true;
   stopAmbientCapture();
   window.removeEventListener("pagehide", stopAmbientCapture);

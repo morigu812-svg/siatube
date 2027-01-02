@@ -5,7 +5,7 @@
       <li v-for="(video, index) in videos" :key="`${video.type}:${video.id}:${video.playlistId || ''}`" class="video-item">
         <!-- 動画 -->
         <template v-if="video.type !== 'channel'">
-          <router-link :to="videoRoute(video)" class="thumbnail-link">
+          <router-link :to="videoRoute(video)" @click="rememberVideo(video)" class="thumbnail-link">
             <div
               class="thumbnail-wrapper"
               :data-duration="formatDuration(video.duration)"
@@ -27,7 +27,7 @@
           <div class="info">
             <h3>
               <router-link
-                :to="videoRoute(video)"
+                :to="videoRoute(video)" @click="rememberVideo(video)"
                 class="title-link"
               >
                 {{ video.title }}
@@ -38,14 +38,7 @@
               class="channel-link"
             >
               <div class="channel-info">
-                <img 
-                  :src="normalizeKazuImageSource(video.channelIcon)"
-                  loading="lazy" decoding="async"
-                  @load="onKazuThumbnailLoad"
-                  :alt="video.channel + 'のアイコン'"
-                  class="channel-icon"
-                  @error="onChannelIconError"
-                />
+                <ChannelAvatar :src="video.channelIcon" :id="video.channelId" :name="video.channel" />
                 {{ video.channel }}
               </div>
             </router-link>
@@ -61,18 +54,7 @@
         <template v-else-if="video.type === 'channel'">
           <router-link :to="`/channel/${video.id}`" class="thumbnail-link">
             <div class="channel-thumbnail-wrapper">
-              <img
-                v-if="canLoadThumbnail(index)"
-                :src="thumbnailSource(video)"
-                decoding="async"
-                :loading="sequentialThumbnails ? 'eager' : 'lazy'"
-                :alt="video.channel || video.name + 'のアイコン'"
-                class="channel-icon-large"
-                :class="{ 'kazu-ordered-thumbnail-pending': thumbnailPending(index) }"
-                @load="onOrderedThumbnailLoad($event, index)"
-                @error="onOrderedThumbnailError($event, video, index)"
-              />
-              <span v-else class="kazu-ordered-channel-placeholder" aria-hidden="true"></span>
+              <ChannelAvatar :src="video.channelIcon" :id="video.id" :name="video.channel || video.name" class="channel-icon-large" style="width:100%;height:100%" />
             </div>
           </router-link>
 
@@ -95,6 +77,8 @@
 </template>
 
 <script>
+import ChannelAvatar from "@/components/channel/ChannelAvatar.vue";
+import { addVideoToHistory } from "@/services/storage/historyManager.js";
 import { normalizeKazuImageSource, onKazuThumbnailLoad, restoreKazuThumbnail } from "@/services/media/thumbnailDisplay.js";
 import { kazuWebpPlaceholder, kazuVideoWebpSources, kazuAdvanceWebp } from "@/services/media/thumbnailQuality.js";
 import {
@@ -105,6 +89,7 @@ import {
 } from "../../utils/formatters.js";
 
 export default {
+  components: { ChannelAvatar },
   props: {
     videos: {
       type: Array,
@@ -233,6 +218,10 @@ export default {
         event.target.src = getPrimaryThumbnail(id);
         event.target.dataset.error = true;
       }
+    },
+    rememberVideo(video) {
+      if(video.type==='playlist')return;
+      void addVideoToHistory({id:video.id,title:video.title,views:video.viewCount,author:{name:video.channel},thumbnail:this.thumbnailSource(video)}).catch(()=>{});
     },
     onChannelIconError(event) {
       if (this.restoreKazuThumbnail(event)) return;

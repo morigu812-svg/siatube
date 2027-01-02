@@ -1,6 +1,6 @@
 export function createMp4PairBinding({
   video, audio, videoUrl, audioUrl, createSyncPlayback, isCurrent,
-  onEvent, getPercent, autoplay = true, onEnded = () => {},
+  onEvent, getPercent, autoplay = true, onEnded = () => {}, initialTime = 0,
 }) {
   let disposed = false, controller = null, finished = false;
   let audioStarted = false, lastAudioPosition = 0;
@@ -64,7 +64,7 @@ export function createMp4PairBinding({
   try {
     controller = createSyncPlayback({
       video,audio,videoSources:[{url:videoUrl}],audioSources:{url:audioUrl},
-      playbackRate:baseRate,clockOwner:"mp4",
+      playbackRate:baseRate,clockOwner:"mp4",initialTime,
       onPlaybackIntent(playing) { if (playing) finished = false; emit(playing ? "play" : "pause"); },
       onPlayError(error) {
         if (error?.name === "NotAllowedError") emit("manual");

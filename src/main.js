@@ -29,3 +29,14 @@ kazuRegisterMusicCacheCleanup([pruneInvalidMusicApiCaches]);
 kazuInstallDiagnostics(kazuApp,()=>router.currentRoute.value);
 kazuApp.mount("#app");
 void router.isReady().then(() => finishKazuStartup(), () => finishKazuStartup());
+
+void router.isReady().then(()=>{
+  const initial=params=>{
+    if(document.documentElement.getAttribute('data-kazu-edition')==='music')return;
+    if(typeof params.q==='string'&&params.q.trim())router.replace({path:'/search',query:{q:params.q.trim()}});
+    else if(typeof params.list==='string'&&/^[\w-]{2,128}$/.test(params.list))router.replace({path:'/playlist',query:{list:params.list}});
+    else if(typeof params.channel==='string'&&/^UC[\w-]{22}$/.test(params.channel))router.replace({path:'/channel/'+params.channel});
+  };
+  if(globalThis.google?.script?.url?.getLocation)google.script.url.getLocation(location=>initial(location?.parameter||{}));
+  else initial(Object.fromEntries(new URLSearchParams(window.location.search)));
+});

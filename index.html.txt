@@ -76,9 +76,9 @@ RESULTING FROM THE USE OF THIS SOFTWARE.
       }
     </script>
 
-    <script type="module" crossorigin src="./assets/index-D5iX-q2i.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-C_1ca3Oo.css">
-  </head>
+      <script type="module" crossorigin src="./assets/index-BgoN-Xmf.js"></script>
+      <link rel="stylesheet" crossorigin href="./assets/index-CY8UI06s.css">
+    </head>
 
   <body>
 

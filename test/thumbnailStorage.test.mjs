@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addVideoToHistory, getHistoryVideos } from '../src/services/storage/historyManager.js';
+import { addVideoToHistory, getHistoryVideos, HISTORY_STORAGE_KEY } from '../src/services/storage/historyManager.js';
 import {
   addVideoToPlaylist,
   createPlaylist,
@@ -20,12 +20,15 @@ import {
 // accidentally mutate the persisted thumbnail source.
 function memoryIndexedDB() {
   const databases = new Map();
+  let activeTransaction;
   function request(operation) {
     const pending = {};
+    const transaction = activeTransaction;
     queueMicrotask(() => {
       try {
         pending.result = operation();
         pending.onsuccess?.();
+        queueMicrotask(()=>transaction?.oncomplete?.());
       } catch (error) {
         pending.error = error;
         pending.onerror?.();
@@ -52,12 +55,15 @@ function memoryIndexedDB() {
         getAll: () => request(() => structuredClone([...records.values()])),
         index: () => store,
       };
-      return request(() => ({ transaction: () => ({ objectStore: () => store }) }));
+      return request(() => ({ transaction: () => (activeTransaction = { objectStore: () => store }) }));
     },
   };
 }
 
 test('history and local playlists retain URL thumbnails, proxy identities, and legacy images without fetching', async (t) => {
+  const previousStorage = globalThis.localStorage;
+  const memory=new Map();
+  globalThis.localStorage={getItem:key=>memory.get(key)||null,setItem:(key,value)=>memory.set(key,value)};
   const previousIndexedDB = globalThis.indexedDB;
   const previousFetch = globalThis.fetch;
   const previousImage = globalThis.Image;
@@ -67,6 +73,7 @@ test('history and local playlists retain URL thumbnails, proxy identities, and l
   t.after(() => {
     if (previousIndexedDB === undefined) delete globalThis.indexedDB;
     else globalThis.indexedDB = previousIndexedDB;
+    if(previousStorage===undefined)delete globalThis.localStorage;else globalThis.localStorage=previousStorage;
     globalThis.fetch = previousFetch;
     if (previousImage === undefined) delete globalThis.Image;
     else globalThis.Image = previousImage;
@@ -86,12 +93,11 @@ test('history and local playlists retain URL thumbnails, proxy identities, and l
   ];
   for (const sample of samples) await addVideoToHistory(sample);
 
-  const historyRecords = indexedDB.databases.get('VideoHistory');
-  assert.ok(historyRecords.get('base64').thumbnailBinary instanceof ArrayBuffer);
-  assert.equal(historyRecords.get('youtube').thumbnailSource, youtube);
-  assert.equal(historyRecords.get('youtube').thumbnailBinary, null);
-  assert.equal(historyRecords.get('proxy').thumbnailSource, videoId);
-  assert.equal(JSON.stringify([...historyRecords.values()]).includes(oldSession), false);
+  const historyRecords=new Map(JSON.parse(memory.get(HISTORY_STORAGE_KEY)).records.map(row=>[row.id,row]));
+  assert.equal(historyRecords.get('base64').thumbnail,dataUrl);
+  assert.equal(historyRecords.get('youtube').thumbnail,youtube);
+  assert.equal(historyRecords.get('proxy').thumbnail,videoId);
+  assert.equal(JSON.stringify([...historyRecords.values()]).includes(oldSession),false);
   const history = await getHistoryVideos();
   assert.equal(history.find((item) => item.id === 'base64').thumbnail, dataUrl);
   assert.equal(history.find((item) => item.id === 'youtube').thumbnail, youtube);
@@ -135,6 +141,7 @@ test('history and local playlists retain URL thumbnails, proxy identities, and l
     verifiedUntil: Date.now() + 60_000,
   });
   saveSession('A'.repeat(43));
+  await import('../src/services/network/thumbnailSource.js').then(module=>module.selectThumbnailMode());
   const directHistory = await getHistoryVideos();
   const historyImage = new URL(directHistory.find((item) => item.id === 'proxy').thumbnail);
   assert.equal(historyImage.origin, 'https://siatube-web.online');

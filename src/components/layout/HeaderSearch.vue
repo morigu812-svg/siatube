@@ -51,8 +51,8 @@
         type="text"
         v-model="query"
         @input="onInput"
-        @focus="showSearchHistory"
-        @click="showSearchHistory"
+        @focus="query.trim() ? onInput() : showSearchHistory()"
+        @click="!suggestions.length && (query.trim() ? onInput() : showSearchHistory())"
         @keydown.esc.prevent="closeSearchSuggestions"
         @keydown.down.prevent="moveSelection(1)"
         @keydown.up.prevent="moveSelection(-1)"
@@ -135,24 +135,24 @@ const cancelSuggestions = () => {
 };
 const searchFormRef = ref(null);
 const SEARCH_HISTORY_KEY = "kazu-search-history-v1";
-const SEARCH_HISTORY_LIMIT = 20;
 const searchHistory = ref(loadSearchHistory());
 const historyMode = ref(false);
 function loadSearchHistory() {
   try {
     const values = JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY) || "[]");
     return Array.isArray(values)
-      ? [...new Set(values.filter(value => typeof value === "string" && value.trim()).map(value => value.trim()))].slice(0, SEARCH_HISTORY_LIMIT)
+      ? [...new Set(values.filter(value => typeof value === "string" && value.trim()).map(value => value.trim()))]
       : [];
   } catch { return []; }
 }
 function rememberSearch(keyword) {
-  searchHistory.value = [keyword, ...searchHistory.value.filter(value => value !== keyword)].slice(0, SEARCH_HISTORY_LIMIT);
+  searchHistory.value = [keyword, ...searchHistory.value.filter(value => value !== keyword)];
   try { localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(searchHistory.value)); } catch {}
 }
 function showSearchHistory() {
   cancelSuggestions();
   historyMode.value = true;
+  searchHistory.value = loadSearchHistory();
   suggestions.value = [...searchHistory.value];
   selectedIndex.value = -1;
 }
@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
 });
 
 /**
- * 最後の入力から2秒後に検索候補を取得
+ * 最後の入力から250ms後に検索候補を取得
  */
 const onInput = () => {
   closeSearchSuggestions();
@@ -251,7 +251,7 @@ const onInput = () => {
     suggestions.value = results;
     selectedIndex.value = -1;
     fetchController = null;
-  }, 2000);
+  }, 250);
 };
 
 /**

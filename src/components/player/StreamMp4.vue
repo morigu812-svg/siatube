@@ -2,7 +2,7 @@
   <div style="position:relative;aspect-ratio:16/9;background:#000;color:#fff;display:grid;place-items:center;overflow:hidden">
     <PlayerLoading v-if="state.phase === 'request'">
       <span style="position:relative;z-index:2;color:#fff;font-size:15px;font-weight:600;text-align:center">MP4（{{ quality === "auto" ? "自動" : quality }}）配信URLを取得中… {{ state.elapsed }}秒</span>
-      <small style="color:#fff;text-align:center">{{ kazuMp4RequestLabel(state.requestPhase) }}・v2.2.102</small>
+      <small style="color:#fff;text-align:center">{{ kazuMp4RequestLabel(state.requestPhase) }}・v2.2.105</small>
       <button type="button" style="pointer-events:auto;border:1px solid #ffffff70;background:#fff;color:#111;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer" @click="retry">取得し直す</button>
     </PlayerLoading>
     <div v-else-if="state.phase === 'error'" role="alert" style="padding:16px;text-align:center">
@@ -37,6 +37,7 @@
 
 <script setup>
 import { ref, watch } from "vue";
+import { readPlaybackProgress, progressStart } from "@/services/storage/playbackProgress.js";
 import { kazuReportError } from "@/services/diagnostics/errorReporter.js";
 import { getMp4BufferedPercent } from "@/utils/player/mp4BufferProgress.js";
 import { createMp4PlaybackSession } from "@/utils/player/mp4PlaybackSession.js";
@@ -94,6 +95,7 @@ watch([() => state.value.key, player, audioPlayer], ([key,video,audio]) => {
   try {
     const binding = createMp4PairBinding({
       video,audio,videoUrl:state.value.src,audioUrl:state.value.audioSrc,createSyncPlayback,isCurrent,getPercent,
+      initialTime:progressStart(readPlaybackProgress(props.videoId)),
       onEvent: (type,percent) => session.event(key,type,percent),autoplay:shouldAutoplay(),onEnded:()=>{if(isCurrent())finishPlayback();},
     });
     if (!isCurrent()) { binding.dispose(); return; }

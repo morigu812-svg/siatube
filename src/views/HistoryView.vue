@@ -11,6 +11,8 @@
       </button>
     </div>
 
+    <label>履歴を検索 <input v-model="historyQuery" type="search" placeholder="動画名・チャンネル名" /></label>
+    <p v-if="!loading">履歴はこのブラウザに保存されます。ブラウザのデータ削除やプライベートモードでは保持できません。</p>
     <KazuSkeleton v-if="loading" variant="history" :count="4" label="履歴を読み込んでいます" />
 
     <div v-else-if="videos.length === 0" class="empty-msg">
@@ -19,7 +21,7 @@
 
     <div v-else class="video-list">
       <div
-        v-for="video in videos"
+        v-for="video in filteredVideos"
         :key="video.id"
         class="video-item"
         @click="watchVideo(video.id)"
@@ -41,6 +43,8 @@
             <span class="meta-separator">・</span>
             <span class="view-count">{{ video.views }}</span>
           </div>
+          <p>{{ new Date(video.timestamp).toLocaleString('ja-JP') }}<span v-if="video.progress?.position >= 1"> ・{{ Math.floor(video.progress.position / 60) }}分{{ Math.floor(video.progress.position % 60) }}秒から再開</span></p>
+          <progress v-if="video.progress?.duration > 0" :value="video.progress.position" :max="video.progress.duration" aria-label="視聴済みの位置"></progress>
           <p class="video-description">{{ video.description }}</p>
         </div>
 
@@ -64,6 +68,8 @@ import { useRouter } from 'vue-router';
 import { getHistoryVideos, removeVideoFromHistory, clearHistory } from "@/services/storage/historyManager.js";
 
 const router = useRouter();
+const historyQuery = ref('');
+const filteredVideos = computed(()=>videos.value.filter(video=>(video.title+' '+video.authorName).toLowerCase().includes(historyQuery.value.trim().toLowerCase())));
 const videos = ref([]);
 const loading = ref(true);
 

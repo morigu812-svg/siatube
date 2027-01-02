@@ -1,195 +1,84 @@
-/**
- * IndexedDB を使用した動画履歴管理
- * サムネイルはバイナリまたはセッション情報を含まない画像ソースとして保存
+/** Watch metadata lives in localStorage without TTL or automatic eviction.
+ * IndexedDB is read only to migrate earlier releases; never stores new history.
  */
-import { storedThumbnailValue, thumbnailStorageFields } from '../../utils/imageEncoding.js';
-import { resolveThumbnailSource, selectThumbnailMode, thumbnailForStorage } from '../network/thumbnailSource.js';
-
-const DB_NAME = 'VideoHistory';
-const DB_VERSION = 1;
-const STORE_NAME = 'videos';
-
-let db = null;
-
-/**
- * IndexedDB の初期化
- */
-export async function initDB() {
-  return new Promise((resolve, reject) => {
-    if (db) {
-      console.log('DB already initialized');
-      resolve(db);
-      return;
-    }
-
-    console.log('Opening IndexedDB...');
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
-
-    request.onerror = () => {
-      console.error('IndexedDB open error:', request.error);
-      reject(request.error);
-    };
-    request.onsuccess = () => {
-      db = request.result;
-      console.log('IndexedDB opened successfully');
-      resolve(db);
-    };
-
-    request.onupgradeneeded = (event) => {
-      console.log('Upgrading DB schema...');
-      const database = event.target.result;
-      if (!database.objectStoreNames.contains(STORE_NAME)) {
-        const store = database.createObjectStore(STORE_NAME, { keyPath: 'id' });
-        store.createIndex('timestamp', 'timestamp', { unique: false });
-        console.log('Store created');
-      }
-    };
+import { storedThumbnailValue, arrayBufferToDataUrl } from '../../utils/imageEncoding.js';
+import { resolveThumbnailSource, thumbnailForStorage } from '../network/thumbnailSource.js';
+import { removePlaybackProgress, clearPlaybackProgress, readPlaybackProgress } from './playbackProgress.js';
+export const HISTORY_STORAGE_KEY='kazu-watch-history-v2';
+let migration;
+function load(){
+  const raw=localStorage.getItem(HISTORY_STORAGE_KEY);
+  if(!raw)return {records:[],removed:[],migrated:false};
+  const data=JSON.parse(raw);
+  if(!data||!Array.isArray(data.records))throw Error('保存された視聴履歴を読み取れませんでした。');
+  return {...data,removed:Array.isArray(data.removed)?data.removed:[]};
+}
+function save(data){
+  // A failed write preserves the previous value; never discard old records to
+  // silently make room. The caller can surface the actual storage failure.
+  localStorage.setItem(HISTORY_STORAGE_KEY,JSON.stringify(data));
+}
+function thumbnail(value,id){
+  const clean=thumbnailForStorage(value);
+  if(typeof clean==='string'&&clean.length<=65536)return clean;
+  if(/^[\w-]{11}$/.test(id||''))return 'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg';
+  if(clean instanceof ArrayBuffer&&clean.byteLength<=32768)return arrayBufferToDataUrl(clean);
+  return '';
+}
+function readLegacy(){
+  return new Promise(resolve=>{
+    if(!globalThis.indexedDB){resolve({complete:false,records:[]});return;}
+    let request,finished=false,absent=false;
+    const done=(records=[],complete=false)=>{if(finished)return;finished=true;clearTimeout(timer);resolve({records,complete});};
+    const timer=setTimeout(()=>done(),2500);
+    try{
+      request=indexedDB.open('VideoHistory',1);
+      request.onupgradeneeded=()=>{absent=true;request.transaction?.abort();};
+      request.onerror=()=>done([],absent);
+      request.onblocked=()=>done();
+      request.onsuccess=()=>{
+        const db=request.result;
+        if(finished){db.close?.();return;}
+        try{
+          if(db.objectStoreNames&&!db.objectStoreNames.contains('videos')){db.close();done([],true);return;}
+          const tx=db.transaction(['videos'],'readonly'),read=tx.objectStore('videos').getAll();
+          read.onsuccess=()=>{const rows=read.result||[];db.close?.();done(rows,true);};
+          read.onerror=()=>{db.close?.();done();};
+        }catch{db.close?.();done([],absent);}
+      };
+    }catch{done();}
   });
 }
-
-/**
- * 動画情報を履歴に追加（既存の場合は更新）
- * @param {Object} videoData - { id, title, views, author.name, description.run0, thumbnail }
- */
-export async function addVideoToHistory(videoData) {
-  try {
-    await initDB();
-
-    const record = {
-      id: videoData.id,
-      title: videoData.title || '',
-      views: videoData.views || 0,
-      authorName: videoData.author?.name || '',
-      description: videoData.description?.run0 || '',
-      ...thumbnailStorageFields(thumbnailForStorage(videoData.thumbnail)),
-      timestamp: Date.now(),
-    };
-
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction([STORE_NAME], 'readwrite');
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.put(record);
-
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => resolve(record);
-    });
-  } catch (error) {
-    console.error('Failed to add video to history:', error);
-    throw error;
-  }
+export async function initDB(){
+  if(load().migrated)return;
+  if(!migration)migration=(async()=>{
+    const legacy=await readLegacy(),current=load();
+    if(current.migrated)return;
+    const records=new Map(current.records.map(row=>[row.id,row])),removed=new Set(current.removed);
+    for(const row of legacy.records){
+      if(!row?.id||removed.has(row.id)||records.has(row.id))continue;
+      records.set(row.id,{id:row.id,title:row.title||row.id,views:row.views||0,authorName:row.authorName||'',description:row.description||'',thumbnail:thumbnail(storedThumbnailValue(row),row.id),timestamp:row.timestamp||0});
+    }
+    save({...current,records:[...records.values()],migrated:legacy.complete});
+  })().finally(()=>{migration=null;});
+  return migration;
 }
-
-/**
- * 履歴から全ての動画を取得（タイムスタンプの新しい順）
- * @returns {Promise<Array>} - 表示用に変換された動画データの配列
- */
-export async function getHistoryVideos() {
-  try {
-    console.log('getHistoryVideos called');
-    await initDB();
-    await selectThumbnailMode();
-    console.log('DB initialized');
-
-    return new Promise((resolve, reject) => {
-      console.log('Starting transaction...');
-      const transaction = db.transaction([STORE_NAME], 'readonly');
-      const store = transaction.objectStore(STORE_NAME);
-      const index = store.index('timestamp');
-      const request = index.getAll();
-
-      request.onerror = () => {
-        console.error('getAll error:', request.error);
-        reject(request.error);
-      };
-      request.onsuccess = () => {
-        console.log('getAll success, records count:', request.result.length);
-        const records = request.result;
-        // タイムスタンプの新しい順にソート
-        records.sort((a, b) => b.timestamp - a.timestamp);
-
-        // 保存済みソースまたは従来のバイナリから表示用サムネイルを返す
-        const videos = records.map((record) => {
-          console.log('Converting record:', record.id);
-          return {
-            id: record.id,
-            title: record.title,
-            views: record.views,
-            authorName: record.authorName,
-            description: record.description,
-            thumbnail: resolveThumbnailSource(storedThumbnailValue(record)),
-            timestamp: record.timestamp,
-          };
-        });
-
-        resolve(videos);
-      };
-    });
-  } catch (error) {
-    console.error('Failed to get history videos:', error);
-    throw error;
-  }
+export async function addVideoToHistory(video){
+  const data=load(),old=data.records.find(row=>row.id===video.id);
+  const row={id:video.id,title:video.title||old?.title||video.id,views:video.views||old?.views||0,authorName:video.author?.name||old?.authorName||'',description:video.description?.run0||old?.description||'',thumbnail:thumbnail(video.thumbnail,video.id)||old?.thumbnail||'',timestamp:Date.now()};
+  save({...data,removed:data.removed.filter(id=>id!==video.id),records:[row,...data.records.filter(item=>item.id!==video.id)]});
+  return row;
 }
-
-/**
- * 特定の動画を履歴から削除
- * @param {string} videoId
- */
-export async function removeVideoFromHistory(videoId) {
-  try {
-    await initDB();
-
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction([STORE_NAME], 'readwrite');
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.delete(videoId);
-
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => resolve();
-    });
-  } catch (error) {
-    console.error('Failed to remove video from history:', error);
-    throw error;
-  }
+export async function getHistoryVideos(){
+  await initDB();
+  return load().records.slice().sort((a,b)=>b.timestamp-a.timestamp).map(row=>({...row,thumbnail:resolveThumbnailSource(row.thumbnail),progress:readPlaybackProgress(row.id)}));
 }
-
-/**
- * 履歴をクリア（全ての動画を削除）
- */
-export async function clearHistory() {
-  try {
-    await initDB();
-
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction([STORE_NAME], 'readwrite');
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.clear();
-
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => resolve();
-    });
-  } catch (error) {
-    console.error('Failed to clear history:', error);
-    throw error;
-  }
+export async function removeVideoFromHistory(id){
+  const data=load();save({...data,records:data.records.filter(row=>row.id!==id),removed:[...new Set([...data.removed,id])]});removePlaybackProgress(id);
 }
-
-/**
- * 履歴内の動画数を取得
- */
-export async function getHistoryCount() {
-  try {
-    await initDB();
-
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction([STORE_NAME], 'readonly');
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.count();
-
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => resolve(request.result);
-    });
-  } catch (error) {
-    console.error('Failed to get history count:', error);
-    throw error;
-  }
+export async function clearHistory(){save({records:[],removed:[],migrated:true});clearPlaybackProgress();}
+export async function getHistoryCount(){await initDB();return load().records.length;}
+export async function ensureHistoryEntry(video){
+  if(!/^[\w-]{11}$/.test(video.id||'')||load().records.some(row=>row.id===video.id))return;
+  await addVideoToHistory({...video,author:{name:video.authorName||''}});
 }

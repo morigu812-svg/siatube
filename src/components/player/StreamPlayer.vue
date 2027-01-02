@@ -1,5 +1,5 @@
 <template>
-  <div class="video-wrapper">
+  <div class="video-wrapper" ref="progressHost" @playing.capture="recordPlayback">
     <AmbientLight
       v-if="currentStreamType === '2' || (currentStreamType === '1' && ambientVideo)"
       :key="`${videoId}:${currentStreamType}`"
@@ -13,12 +13,16 @@
       <StreamType3 v-else-if="currentStreamType === '3'" :videoId="videoId" @ended="onEnded" />
       <StreamMp4 v-else-if="currentStreamType === 'mp4'" :videoId="videoId" :shortsPrefetch="shortsPrefetch" :sequencePlayback="sequencePlayback" @ended="onEnded" @play-autoplay-candidate="onPlayAutoplayCandidate" @autoplay-no-suitable-video="onAutoplayNoSuitableVideo" />
     </div>
+    <PlaybackTools :key="currentStreamType" @repeat-change="repeatActive = $event" :host="progressHost" :videoId="videoId" :enabled="currentStreamType === '2' || currentStreamType === 'mp4'" />
   </div>
 </template>
 
 <script setup>
-import { ref, shallowRef, watch, onMounted, onBeforeUnmount } from "vue";
+import { ensureHistoryEntry } from "@/services/storage/historyManager.js";
+import { bindPlaybackProgress } from "@/services/storage/playbackProgress.js";
+import { nextTick, ref, shallowRef, watch, onMounted, onBeforeUnmount } from "vue";
 import { loadDefaultPlayback } from "@/services/storage/settingsManager.js";
+import PlaybackTools from "./PlaybackTools.vue";
 import AmbientLight from "./AmbientLight.vue";
 import StreamType1 from "./StreamType1.vue";
 import StreamType2 from "./StreamType2.vue";
@@ -52,6 +56,19 @@ function syncStoredStreamType(event) {
 }
 
 const currentStreamType = ref(getDefaultStreamType());
+const repeatActive=ref(false);
+let recordedVideoId='';
+function recordPlayback(){
+  if(recordedVideoId===props.videoId)return;
+  recordedVideoId=props.videoId;
+  void ensureHistoryEntry({id:props.videoId,title:props.videoTitle==='情報なし'?'':props.videoTitle,authorName:props.videoArtist}).catch(()=>{recordedVideoId='';});
+}
+const progressHost = ref(null);
+watch([() => props.videoId, progressHost, currentStreamType], ([id,host], previous, onCleanup) => {
+  let cancelled=false,dispose;
+  onCleanup(()=>{cancelled=true;dispose?.();});
+  nextTick(()=>{if(!cancelled && host && id)dispose=bindPlaybackProgress(host,id);});
+}, {flush:'pre'});
 const ambientVideo = shallowRef(null);
 const ambientVisibilityTarget = shallowRef(null);
 
@@ -72,10 +89,17 @@ console.log("[StreamPlayer] setup", {
 });
 
 function onEnded(payload) {
+  if(repeatActive.value){
+    const media=progressHost.value?.querySelectorAll('video,audio')||[];
+    for(const item of media)try{item.currentTime=0;}catch{}
+    const primary=media[0];primary?.play()?.catch(()=>{});
+    return;
+  }
   emit('ended', payload);
 }
 
 function onPlayAutoplayCandidate({ id }) {
+  if(repeatActive.value)return;
   if (id) {
     emit('play-autoplay-candidate', { id });
   }
@@ -113,6 +137,7 @@ watch(
 );
 
 watch(currentStreamType, (val) => {
+  repeatActive.value=false;
   ambientVideo.value = null;
   ambientVisibilityTarget.value = null;
   console.log("[StreamPlayer] currentStreamType changed", { val });

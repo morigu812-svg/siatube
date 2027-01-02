@@ -224,6 +224,7 @@
 </template>
 
 <script setup>
+import { readPlaybackProgress, progressStart } from "@/services/storage/playbackProgress.js";
 import { kazuUserErrorMessage } from "@/services/diagnostics/userErrorMessage.js";
 import { computed, ref, watch, onMounted, nextTick, onBeforeUnmount } from "vue";
 import Type2PlayerControls from "@/components/player/Type2PlayerControls.vue";
@@ -1079,7 +1080,7 @@ function capturePlaybackSelection() {
 }
 
 // single-stream 切替時の共通セットアップ（再生位置を維持）
-function applyHlsSetup(prevTime = 0) {
+function applyHlsSetup(prevTime = progressStart(readPlaybackProgress(props.videoId))) {
   const isCurrentSelection = capturePlaybackSelection();
   beginQualitySwitch(1000);
 
@@ -1196,8 +1197,8 @@ watch([selectedQuality, playerRenderKey], ([newQuality], [oldQuality]) => {
   // If entry has single-stream URL and device can use it
   if (isSingleStreamEntry(entry)) {
     // preserve position and apply HLS setup
-    let prevTime = 0;
-    try { if (videoRef.value) prevTime = videoRef.value.currentTime || 0; } catch (e) {}
+    let prevTime = progressStart(readPlaybackProgress(props.videoId));
+    try { if (videoRef.value) prevTime = videoRef.value.currentTime || prevTime; } catch (e) {}
     applyHlsSetup(prevTime);
     return;
   }
@@ -1243,9 +1244,9 @@ watch([selectedQuality, playerRenderKey], ([newQuality], [oldQuality]) => {
     // Force element re-create for separated AV (Safari/iOS cache issues)
     separateAvKey.value += 1;
     beginQualitySwitch();
-    let prevTime = 0;
+    let prevTime = progressStart(readPlaybackProgress(props.videoId));
     if (videoRef.value) {
-      prevTime = videoRef.value.currentTime;
+      prevTime = videoRef.value.currentTime || prevTime;
       videoRef.value.pause();
     }
     if (audioRef.value) {
