@@ -4,7 +4,8 @@ async function kazuGasLookup(q,signal){
 const site='https://www.youtube.com';
 function avatar(value){
  const list=Array.isArray(value)?value:value?.sources||value?.thumbnails||[];
- return [...list].reverse().map(x=>x?.url).find(x=>typeof x==='string'&&/^https:\/\/(?:yt3\.ggpht\.com|yt3\.googleusercontent\.com|lh3\.googleusercontent\.com)\//i.test(x))||'';
+ const size=x=>Number(x?.width)||96;
+ return [...list].sort((a,b)=>Math.abs(size(a)-88)-Math.abs(size(b)-88)).map(x=>typeof x?.url==='string'?x.url.replace(/^\/\//,'https://'):'').find(x=>typeof x==='string'&&/^https:\/\/(?:yt3\.ggpht\.com|yt3\.googleusercontent\.com|lh3\.googleusercontent\.com)\//i.test(x))||'';
 }
 const videoId=id=>typeof id==='string'&&/^[\w-]{11}$/.test(id);
 const playlistId=id=>typeof id==='string'&&/^[\w-]{2,128}$/.test(id);
@@ -119,7 +120,7 @@ function youtubeItems(html){
         ...(text?.commandRuns||[]).map(run=>run.onTap?.innertubeCommand)
       ]).find(channelVideos);
       const channelUrl=channelVideos(endpoint)||channelVideos(video?.channelThumbnailSupportedRenderers?.channelThumbnailWithLinkRenderer?.navigationEndpoint)||ownerUrl;
-      const channelIcon=avatar(video?.channelThumbnailSupportedRenderers?.channelThumbnailWithLinkRenderer?.thumbnail)||avatar(meta?.image?.decoratedAvatarViewModel?.avatar?.avatarViewModel?.image)||avatar(owner?.avatar);
+      const channelIcon=avatar(video?.channelThumbnailSupportedRenderers?.channelThumbnailWithLinkRenderer?.thumbnail)||avatar(meta?.image?.decoratedAvatarViewModel?.avatar?.avatarViewModel?.image)||avatar(meta?.image?.avatarViewModel?.image)||avatar(video?.channelThumbnail)||avatar(owner?.avatar);
       const author=bylines.map(label).find(Boolean)||(ownerUrl&&owner?.title)||label(texts[0])||'';
       const short=!!(node.shortsLockupViewModel||node.reelItemRenderer||video?.navigationEndpoint?.reelWatchEndpoint||
         model?.rendererContext?.commandContext?.onTap?.innertubeCommand?.reelWatchEndpoint);
@@ -226,6 +227,9 @@ export async function kazuCatalogSearch(q,options){
      channelIcon:row.channelIcon||'',duration:row.duration,isShort:!!row.short,viewCounts:{short:views,raw},publishedTime,
      thumbnail:'https://i.ytimg.com/vi/'+row.id+'/hqdefault.jpg'};
    });
+   // A channel card or another result often already supplies the same icon.
+   const icons=new Map(items.filter(x=>x.channelId&&x.channelIcon).map(x=>[x.channelId,x.channelIcon]));
+   for(const item of items)if(!item.channelIcon&&icons.has(item.channelId))item.channelIcon=icons.get(item.channelId);
    if(items.length)return {items,continuationToken:null,source:data.source};
   }
   return {items:[],continuationToken:null,source:data.source};

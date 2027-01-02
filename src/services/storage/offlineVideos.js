@@ -39,14 +39,21 @@ export async function saveLocalOfflineVideo(file,metadata={}){
   const id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
   const record=offlineVideoRecord(file,metadata,Date.now(),id);
   const blob=file.type===record.mime?file:new Blob([file],{type:record.mime});
-  await offlineTransaction(["videos","media"],"readwrite",tx=>{tx.objectStore("videos").put(record);return tx.objectStore("media").put(blob,record.id)});
+  const write=value=>offlineTransaction(["videos","media"],"readwrite",tx=>{tx.objectStore("videos").put(record);return tx.objectStore("media").put(value,record.id)});
+  try{await write(blob)}catch(error){
+    if(!["DataCloneError","UnknownError","DataError"].includes(error?.name))throw error;
+    await write({bytes:await blob.arrayBuffer(),mime:record.mime});
+  }
   announceOfflineChange();return record;
 }
 export async function listLocalOfflineVideos(){
   const rows=await offlineTransaction(["videos"],"readonly",tx=>tx.objectStore("videos").getAll());
   return (rows||[]).sort((a,b)=>b.savedAt-a.savedAt);
 }
-export function readLocalOfflineVideo(id){return offlineTransaction(["media"],"readonly",tx=>tx.objectStore("media").get(id))}
+export async function readLocalOfflineVideo(id){
+  const value=await offlineTransaction(["media"],"readonly",tx=>tx.objectStore("media").get(id));
+  return value?.bytes instanceof ArrayBuffer?new Blob([value.bytes],{type:value.mime}):value;
+}
 export async function deleteLocalOfflineVideo(id){
   await offlineTransaction(["videos","media"],"readwrite",tx=>{tx.objectStore("videos").delete(id);return tx.objectStore("media").delete(id)});
   announceOfflineChange();

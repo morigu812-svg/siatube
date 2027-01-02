@@ -416,7 +416,7 @@ export function primaryPlayableStream(data, locale = "ja") {
 }
 
 export function normalizeDownloadStreams(data) {
-  const muxed = uniqueStreams(asArray(data?.streams?.muxed).map(normalizeStreamFormat).filter(Boolean));
+  const muxed = uniqueStreams(asArray(data?.streams?.muxed).map(item => normalizeStreamFormat(item && !item.mediaType && item.acodec !== "none" && item.vcodec !== "none" ? {...item, mediaType:"muxed"} : item)).filter(Boolean));
   const audio = uniqueStreams(
     Object.values(data?.streams?.audioByLanguage || {})
       .flatMap((entry) => asArray(entry?.streams))

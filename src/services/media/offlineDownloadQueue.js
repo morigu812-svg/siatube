@@ -104,18 +104,35 @@ export function createOfflineDownloadQueue({resolveMedia,fetchMedia,saveMedia,re
 export async function fetchStandardOfflineFile(media,signal,onProgress,fetchImpl=globalThis.fetch,maxBytes=250*1024*1024){
   const url=new URL(media.url);
   if(url.protocol!=="https:"||url.username||url.password||offlineDownloadDenied(media)||media.isM3u8)throw Error("保存可能なMP4ではありません。");
+  const chunks=[];let received=0,expected=null,etag=null;
+  for(let part=0;part<1024;part++){
   let response;
-  try{response=await fetchImpl(url.href,{signal,mode:"cors",credentials:"same-origin",redirect:"follow"})}
+  const headers=received?{Range:'bytes='+received+'-'}:{};
+  try{response=await fetchImpl(url.href,{headers,signal,mode:"cors",credentials:"same-origin",redirect:"follow"})}
   catch(error){if(signal.aborted)throw error;throw explainOfflineFetchError(error)}
   if(response.type==="opaque")throw offlineFetchError("MEDIA_NETWORK","配信元の応答をブラウザで読み取れません。");
   if(response.status===401||response.status===403)throw offlineFetchError("DENIED","配信元が動画データの取得を拒否しました（HTTP "+response.status+"）。");
-  if(response.status!==200||!response.ok)throw offlineFetchError("HTTP_"+response.status,"動画の取得に失敗しました（HTTP "+response.status+"）。");
+  if(![200,206].includes(response.status)||!response.ok)throw offlineFetchError("HTTP_"+response.status,"動画の取得に失敗しました（HTTP "+response.status+"）。");
   const mime=String(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
   if(mime&&!["video/mp4","application/mp4","application/octet-stream"].includes(mime))throw Error("配信元からMP4以外のデータが返されました。");
   const declared=Number(response.headers.get("content-length"));
-  const total=Number.isFinite(declared)&&declared>0&&!response.headers.get("content-encoding")?declared:null;
+  let total=Number.isFinite(declared)&&declared>0&&!response.headers.get("content-encoding")?declared:null;
+  let end=null;
+  if(response.status===206){
+    const range=/^bytes (\d+)-(\d+)\/(\d+)$/i.exec(response.headers.get("content-range")||"");
+    const tag=response.headers.get("etag");
+    if(!range||+range[1]!==received||+range[2]<received||+range[2]>=+range[3]||
+       (expected!==null&&expected!==+range[3])||(etag&&etag!==tag)||response.headers.get("content-encoding")){
+      await response.body?.cancel();
+      throw Error("配信元の分割データの範囲を確認できませんでした。");
+    }
+    etag=tag;end=+range[2]+1;total=expected=+range[3];
+  }else if(received){await response.body?.cancel();throw Error("動画の続きが取得できませんでした。");}
   if(total&&total>maxBytes){await response.body?.cancel();throw Error("動画が保存上限（250MB）を超えています。")}
-  const chunks=[];let received=0;
+  if(!response.body?.getReader&&total&&typeof response.arrayBuffer==="function"){
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    chunks.push(bytes);received+=bytes.length;onProgress(received,total);
+  }else{
   if(!response.body?.getReader){await response.body?.cancel();throw Error("このブラウザではストリーミング保存を利用できません。")}
   const reader=response.body.getReader();
   try{
@@ -128,11 +145,16 @@ export async function fetchStandardOfflineFile(media,signal,onProgress,fetchImpl
     }
   }catch(error){try{await reader.cancel()}catch{}if(signal.aborted||error?.message?.includes("250MB"))throw error;throw explainOfflineFetchError(error)}
   finally{reader.releaseLock()}
+  }
+  if(end!==null&&received!==end)throw Error("分割データが不完全です。");
+  if(end!==null&&received<total)continue;
   if(!received||(total!==null&&received!==total))throw Error("動画データを最後まで取得できませんでした。");
   const blob=new Blob(chunks,{type:"video/mp4"});
   const prefix=new Uint8Array(await blob.slice(0,12).arrayBuffer());
   if(prefix.length<12||String.fromCharCode(...prefix.slice(4,8))!=="ftyp")throw Error("正常なMP4ファイルではありません。");
   return typeof File==="function"?new File([blob],"video.mp4",{type:"video/mp4"}):blob;
+  }
+  throw Error("分割数が多すぎるため保存できませんでした。");
 }
 
 export const kazuOfflineQueue=createOfflineDownloadQueue({

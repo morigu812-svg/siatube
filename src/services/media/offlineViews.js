@@ -31,7 +31,7 @@ export function createOfflineDownloadStatus(h){
     mounted(){this.stopQueue=kazuOfflineQueue.subscribe(rows=>{this.jobs=rows})},
     beforeUnmount(){this.stopQueue?.()},
     methods:{
-      openLibrary(){void this.$router.push({name:"Downloads"}).catch(()=>{})}
+      openLibrary(){void this.$router.push(this.$route.name==="Music"?{name:"Music",query:{section:"downloads"}}:{name:"Downloads"}).catch(()=>{})}
     },
     render(){
       if(!this.jobs.length)return null;
