@@ -15,12 +15,13 @@ import Playlist from "@/components/playlist/Playlist.vue";
 import SubscriptionsView from "@/views/SubscriptionsView.vue";
 import PlaylistsView from "@/views/PlaylistsView.vue";
 import HistoryView from "@/views/HistoryView.vue";
+import LiveChat from "@/components/player/LiveChat.vue";
 import OfflineSaveButton from "@/components/video/OfflineSaveButton.vue";
 import DownloadsView from "@/views/DownloadsView.vue";
 import SettingsView from "@/views/SettingsView.vue";
 
 const routes = [
-  ...(isStandaloneMusicEdition() ? [{ path: '/music', name: 'Music', component: createKazuMusicView(createVNode, search, loadSharedTrendData, StreamPlayer, channel, video, OfflineSaveButton, DownloadsView), props: route => ({ query: route.query.q || '', videoId: route.query.v || '', section: route.query.section || '' }) }] : []),
+  ...(isStandaloneMusicEdition() ? [{ path: '/music', name: 'Music', component: createKazuMusicView(createVNode, search, loadSharedTrendData, StreamPlayer, channel, video, OfflineSaveButton, DownloadsView, LiveChat), props: route => ({ query: route.query.q || '', videoId: route.query.v || '', section: route.query.section || '' }) }] : []),
   {
     path: "/", 
     name: "Home",

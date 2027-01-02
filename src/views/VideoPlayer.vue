@@ -14,6 +14,7 @@
         />
       </div>
 
+      <LiveChat :key="'chat-'+videoId" :videoId="videoId" :video="video" />
       <OfflineSaveButton :key="videoId" :videoId="videoId" :title="video?.title || videoId" :author="video?.author?.name || ''" :denied="video?.downloadAllowed === false || video?.offlineDownloadAllowed === false || video?.isDownloadable === false || video?.hasDrm === true" />
       <template v-if="video">
       <h1 class="video-title" ref="videoTitle">{{ title }}</h1>
@@ -554,10 +555,12 @@ import CollaboratorsPopup from "@/components/channel/CollaboratorsPopup.vue";
 import subscriptionManager from "@/services/storage/subscriptionManager.js";
 import { loadAutoplay, loadDefaultPlayback, saveDefaultPlayback } from "@/services/storage/settingsManager.js";
 import PlayerLoading from "@/components/player/PlayerLoading.vue";
+import LiveChat from "@/components/player/LiveChat.vue";
 import OfflineSaveButton from "@/components/video/OfflineSaveButton.vue";
 
 export default {
   components: {
+    LiveChat,
     OfflineSaveButton,
     PlayerLoading,
     PlaylistComponent,
