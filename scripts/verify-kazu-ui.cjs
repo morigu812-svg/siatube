@@ -46,7 +46,7 @@ const server=http.createServer((req,res)=>{
     const rows=empty?[]:[{videoRenderer:{videoId:id,title:{simpleText:'Synthetic MV (Official Music Video)'},ownerText:{runs:[{text:'Synthetic channel',navigationEndpoint:{browseEndpoint:{browseId:channelId}}}]},channelThumbnailSupportedRenderers:{channelThumbnailWithLinkRenderer:{thumbnail:{thumbnails:[{url:icon}]}}},viewCountText:{simpleText:'12,000 回視聴'}}},{videoRenderer:{videoId:'12345678901',title:{simpleText:'Synthetic Official Audio'}}},{channelRenderer:{channelId,title:{simpleText:'Synthetic channel'},thumbnail:{thumbnails:[{url:icon}]}}},{playlistRenderer:{playlistId:'PLsynthetic',title:{simpleText:'Synthetic playlist'}}}];
     return json({source:u.searchParams.get('kazuSearch'),html:u.searchParams.get('kazuSearch')==='yahoo'?'<html></html>':'var ytInitialData = '+JSON.stringify({contents:{rows}})+';'});
    }
-   if(/version\.txt$/.test(u.pathname))return json('2.2.107');
+   if(/version\.txt$/.test(u.pathname))return json('2.2.108');
    return json({items:[],trending:[],music:[],gaming:[]});
   });
   await context.addInitScript(()=>{Object.defineProperty(console,'error',{value:console.error.bind(console),writable:false});});
